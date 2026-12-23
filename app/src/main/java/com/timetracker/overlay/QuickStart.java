@@ -18,7 +18,7 @@ import org.json.JSONObject;
 class QuickStart {
 
     /** One row has room for this many. The number of rows has no limit. */
-    static final int MAX_PER_ROW = 7;
+    static final int MAX_PER_ROW = 8;
 
     final String name;
     /** Up to two characters. Kept when an icon shows, for when the icon goes away. */
