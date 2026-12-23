@@ -10,13 +10,15 @@ import org.json.JSONObject;
 
 /**
  * One quick button: a small button below the overlay's timeline that starts an
- * activity with one tap. It shows two letters or an icon. Not to be confused
- * with the shortcut rows (quick_activities), which show the full name.
+ * activity with one tap. It shows two letters or an icon. The buttons stand in
+ * rows, as many as the user makes, and every row fills the overlay's width. Not
+ * to be confused with the shortcut rows (quick_activities), which show the full
+ * name.
  */
 class QuickStart {
 
-    /** The row below the timeline has room for this many. */
-    static final int MAX = 5;
+    /** One row has room for this many. The number of rows has no limit. */
+    static final int MAX_PER_ROW = 7;
 
     final String name;
     /** Up to two characters. Kept when an icon shows, for when the icon goes away. */
@@ -60,32 +62,54 @@ class QuickStart {
         return s.substring(0, end);
     }
 
-    static JSONArray toJson(List<QuickStart> list) {
+    /** One flat list, where each button names its row, except in the first row. */
+    static JSONArray toJson(List<List<QuickStart>> rows) {
         JSONArray arr = new JSONArray();
-        for (QuickStart q : list) {
-            JSONObject o = new JSONObject();
-            try {
-                o.put("name", q.name);
-                o.put("label", q.label);
-                if (!q.icon.isEmpty()) o.put("icon", q.icon);
-            } catch (JSONException e) {
-                continue; // cannot happen for strings
+        for (int row = 0; row < rows.size(); row++) {
+            for (QuickStart q : rows.get(row)) {
+                JSONObject o = new JSONObject();
+                try {
+                    o.put("name", q.name);
+                    o.put("label", q.label);
+                    if (!q.icon.isEmpty()) o.put("icon", q.icon);
+                    if (row > 0) o.put("row", row);
+                } catch (JSONException e) {
+                    continue; // cannot happen for strings and a number
+                }
+                arr.put(o);
             }
-            arr.put(o);
         }
         return arr;
     }
 
-    /** Skips entries without a name, and stops at MAX. */
-    static List<QuickStart> fromJson(JSONArray arr) {
-        List<QuickStart> out = new ArrayList<>();
-        if (arr == null) return out;
-        for (int i = 0; i < arr.length() && out.size() < MAX; i++) {
+    /**
+     * The rows from top to bottom, none of them empty. Skips entries without a
+     * name, and a row that is too long goes on in a new one.
+     */
+    static List<List<QuickStart>> fromJson(JSONArray arr) {
+        List<List<QuickStart>> rows = new ArrayList<>();
+        if (arr == null) return rows;
+        List<QuickStart> current = null;
+        int currentRow = 0;
+        for (int i = 0; i < arr.length(); i++) {
             JSONObject o = arr.optJSONObject(i);
             if (o == null || o.optString("name", "").trim().isEmpty()) continue;
-            out.add(new QuickStart(o.optString("name", ""), o.optString("label", ""),
+            int row = o.optInt("row", 0);
+            if (current == null || row != currentRow || current.size() == MAX_PER_ROW) {
+                current = new ArrayList<>();
+                rows.add(current);
+                currentRow = row;
+            }
+            current.add(new QuickStart(o.optString("name", ""), o.optString("label", ""),
                 o.optString("icon", "")));
         }
-        return out;
+        return rows;
+    }
+
+    /** All buttons of all rows. */
+    static List<QuickStart> all(List<List<QuickStart>> rows) {
+        List<QuickStart> all = new ArrayList<>();
+        for (List<QuickStart> row : rows) all.addAll(row);
+        return all;
     }
 }

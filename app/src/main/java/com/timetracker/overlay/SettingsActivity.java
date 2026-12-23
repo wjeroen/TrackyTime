@@ -106,7 +106,7 @@ public class SettingsActivity extends Activity {
     }
 
     private String quickButtons() {
-        List<QuickStart> buttons = prefs.getQuickStart();
+        List<QuickStart> buttons = QuickStart.all(prefs.getQuickStart());
         if (buttons.isEmpty()) return "None yet";
         StringJoiner names = new StringJoiner(", ");
         for (QuickStart q : buttons) names.add(q.name);

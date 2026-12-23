@@ -952,7 +952,7 @@ public class MainActivity extends Activity {
             }
 
             // Restore the quick buttons if present (backward-compatible)
-            List<QuickStart> quickStart = QuickStart.fromJson(root.optJSONArray("quick_start"));
+            List<List<QuickStart>> quickStart = QuickStart.fromJson(root.optJSONArray("quick_start"));
             if (!quickStart.isEmpty()) new OverlayPreferences(this).setQuickStart(quickStart);
 
             // Restore customization preferences if present (backward-compatible)
@@ -964,7 +964,9 @@ public class MainActivity extends Activity {
             int count = dbHelper.importEntries(entries);
             String shortcutMsg = (shortcutsArr != null && shortcutsArr.length() > 0)
                 ? ", " + shortcutsArr.length() + " shortcuts" : "";
-            if (!quickStart.isEmpty()) shortcutMsg += ", " + quickStart.size() + " quick buttons";
+            if (!quickStart.isEmpty()) {
+                shortcutMsg += ", " + QuickStart.all(quickStart).size() + " quick buttons";
+            }
             String prefsMsg = (prefsData != null && !prefsData.isEmpty()) ? ", settings" : "";
             Toast.makeText(this,
                 "Imported " + count + " new entries" + shortcutMsg + prefsMsg +

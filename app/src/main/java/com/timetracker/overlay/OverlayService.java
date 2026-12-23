@@ -13,6 +13,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.PixelFormat;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
@@ -71,7 +72,8 @@ public class OverlayService extends Service {
     private StrokeImageView openAppBtn, closeBtn, addBtn;
     private StrokeEditText editText;
     private LinearLayout quickSelectContainer;
-    private LinearLayout quickStartRow;             // quick buttons, see QuickStart
+    private LinearLayout quickStartRows;            // quick buttons, see QuickStart
+    private float quickStartScale = 1;              // below 1 when the letters need less room
     private GradientDrawable overlayBgFill;        // background fill (inset when border > 0)
     private GradientDrawable overlayBorderDrawable; // stroke-only border layer (null when border = 0)
     private boolean isExpanded = false;
@@ -130,7 +132,7 @@ public class OverlayService extends Service {
     };
 
     private final Runnable rebuildQuickStartRunnable = () -> {
-        if (isOverlayVisible && isExpanded) rebuildQuickStartRow();
+        if (isOverlayVisible && isExpanded) rebuildQuickStartRows();
     };
 
     private static final int NOTIF_ID = 1001;
@@ -212,7 +214,10 @@ public class OverlayService extends Service {
         closeBtn = overlayView.findViewById(R.id.closeBtn);
         timelineBar = overlayView.findViewById(R.id.timelineBar);
         quickSelectContainer = overlayView.findViewById(R.id.quickSelectContainer);
-        quickStartRow = overlayView.findViewById(R.id.quickStartRow);
+        quickStartRows = overlayView.findViewById(R.id.quickStartRows);
+        // The buttons share the overlay's width, which changes with the activity
+        quickStartRows.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+            v.post(this::fitQuickStartLetters));
 
         float density = getResources().getDisplayMetrics().density;
 
@@ -419,7 +424,7 @@ public class OverlayService extends Service {
             row.getChildAt(2).setLayoutParams(removeBtnParams);
         }
 
-        styleQuickStartRow();
+        styleQuickStartRows();
     }
 
     // ---- Touch handling: each child handles drag + its own tap action ----
@@ -570,7 +575,7 @@ public class OverlayService extends Service {
         addBtn.setVisibility(View.VISIBLE);
         openAppBtn.setVisibility(View.VISIBLE);
         closeBtn.setVisibility(View.VISIBLE);
-        rebuildQuickStartRow();
+        rebuildQuickStartRows();
         rebuildQuickSelectRows();
         gainFocus(editText);
     }
@@ -614,7 +619,7 @@ public class OverlayService extends Service {
         addBtn.setVisibility(View.GONE);
         openAppBtn.setVisibility(View.GONE);
         closeBtn.setVisibility(View.GONE);
-        quickStartRow.setVisibility(View.GONE);
+        quickStartRows.setVisibility(View.GONE);
         quickSelectContainer.setVisibility(View.GONE);
         applySize();
     }
@@ -1165,76 +1170,124 @@ public class OverlayService extends Service {
         }
     }
 
-    // ---- Quick buttons (up to five, below the timeline) ----
+    // ---- Quick buttons (rows below the timeline) ----
 
-    private void rebuildQuickStartRow() {
-        quickStartRow.removeAllViews();
-        for (QuickStart q : new OverlayPreferences(this).getQuickStart()) {
-            // A frame that takes the taps and draws the button's background,
-            // with the letters or the icon in its middle
-            FrameLayout button = new FrameLayout(this);
-            button.setContentDescription(q.name);
-            View face;
-            if (q.drawable() != 0) {
-                StrokeImageView icon = new StrokeImageView(this);
-                icon.setImageResource(q.drawable());
-                icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                face = icon;
-            } else {
-                StrokeTextView letters = new StrokeTextView(this);
-                letters.setText(q.label);
-                letters.setSingleLine(true);
-                letters.setIncludeFontPadding(false);
-                letters.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-                face = letters;
-            }
-            button.addView(face);
-            button.setOnTouchListener((v, event) ->
-                handleDragTouch(event, () -> quickStart(q.name)));
-            quickStartRow.addView(button);
+    private void rebuildQuickStartRows() {
+        quickStartRows.removeAllViews();
+        for (List<QuickStart> buttons : new OverlayPreferences(this).getQuickStart()) {
+            LinearLayout row = new LinearLayout(this);
+            for (QuickStart q : buttons) row.addView(quickStartButton(q));
+            quickStartRows.addView(row, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         }
-        quickStartRow.setVisibility(quickStartRow.getChildCount() == 0 ? View.GONE : View.VISIBLE);
-        styleQuickStartRow();
+        quickStartRows.setVisibility(quickStartRows.getChildCount() == 0 ? View.GONE : View.VISIBLE);
+        styleQuickStartRows();
+    }
+
+    /** A frame that takes the taps and draws the background, with the letters or the icon in its middle. */
+    private FrameLayout quickStartButton(QuickStart q) {
+        FrameLayout button = new FrameLayout(this);
+        button.setContentDescription(q.name);
+        if (q.drawable() != 0) {
+            StrokeImageView icon = new StrokeImageView(this);
+            icon.setImageResource(q.drawable());
+            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            button.addView(icon);
+        } else {
+            StrokeTextView letters = new StrokeTextView(this);
+            letters.setText(q.label);
+            letters.setSingleLine(true);
+            letters.setIncludeFontPadding(false);
+            letters.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            button.addView(letters);
+        }
+        button.setOnTouchListener((v, event) ->
+            handleDragTouch(event, () -> quickStart(q.name)));
+        return button;
     }
 
     /** Colors and sizes of the quick buttons, for the current settings and state. */
-    private void styleQuickStartRow() {
+    private void styleQuickStartRows() {
         OverlayPreferences prefs = new OverlayPreferences(this);
         float density = getResources().getDisplayMetrics().density;
         float textSize = currentTextSize(prefs);
         int textColor = prefs.getTextColor();
-        int gap = (int) (4 * density);
+        int gap = (int) (3 * density);
         // Icons a little larger than the letters are tall, so both look the same size
         int iconSize = (int) (textSize * 1.1f * density);
 
-        for (int i = 0; i < quickStartRow.getChildCount(); i++) {
-            FrameLayout button = (FrameLayout) quickStartRow.getChildAt(i);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                0, (int) (textSize * 1.75f * density), 1);
-            lp.setMargins(i == 0 ? 0 : gap, gap, 0, 0);
-            button.setLayoutParams(lp);
+        for (int r = 0; r < quickStartRows.getChildCount(); r++) {
+            LinearLayout row = (LinearLayout) quickStartRows.getChildAt(r);
+            for (int i = 0; i < row.getChildCount(); i++) {
+                FrameLayout button = (FrameLayout) row.getChildAt(i);
+                // An equal share each, so every row fills the overlay's width
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0, (int) (textSize * 1.75f * density), 1);
+                lp.setMargins(i == 0 ? 0 : gap, gap, 0, 0);
+                button.setLayoutParams(lp);
 
-            GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(6 * density);
-            bg.setColor((textColor & 0x00FFFFFF) | 0x2B000000);
-            button.setBackground(bg);
+                GradientDrawable bg = new GradientDrawable();
+                bg.setCornerRadius(6 * density);
+                bg.setColor((textColor & 0x00FFFFFF) | 0x2B000000);
+                button.setBackground(bg);
 
-            View face = button.getChildAt(0);
-            if (face instanceof StrokeImageView) {
-                StrokeImageView icon = (StrokeImageView) face;
-                icon.setLayoutParams(new FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER));
-                icon.setImageTintList(ColorStateList.valueOf(0xFF000000 | textColor));
-                icon.setStrokeEnabled(prefs.isTextStrokeEnabled());
-                icon.setStrokeWidthScale(prefs.getStrokeWidth() / 4f);
-            } else {
-                StrokeTextView letters = (StrokeTextView) face;
-                letters.setLayoutParams(new FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.WRAP_CONTENT,
-                    FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-                letters.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize * 0.9f);
-                letters.setTextColor(textColor);
-                letters.setStrokeEnabled(prefs.isTextStrokeEnabled());
-                letters.setStrokeWidth(prefs.getStrokeWidth());
+                View face = button.getChildAt(0);
+                if (face instanceof StrokeImageView) {
+                    StrokeImageView icon = (StrokeImageView) face;
+                    icon.setLayoutParams(new FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER));
+                    icon.setImageTintList(ColorStateList.valueOf(0xFF000000 | textColor));
+                    icon.setStrokeEnabled(prefs.isTextStrokeEnabled());
+                    icon.setStrokeWidthScale(prefs.getStrokeWidth() / 4f);
+                } else {
+                    StrokeTextView letters = (StrokeTextView) face;
+                    letters.setLayoutParams(new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.WRAP_CONTENT,
+                        FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+                    letters.setTextSize(TypedValue.COMPLEX_UNIT_PX,
+                        quickStartLetterSize(prefs) * quickStartScale);
+                    letters.setTextColor(textColor);
+                    letters.setStrokeEnabled(prefs.isTextStrokeEnabled());
+                    letters.setStrokeWidth(prefs.getStrokeWidth());
+                }
+            }
+        }
+    }
+
+    /** The letters' size in pixels when they have all the room they need. */
+    private float quickStartLetterSize(OverlayPreferences prefs) {
+        return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,
+            currentTextSize(prefs) * 0.9f, getResources().getDisplayMetrics());
+    }
+
+    /**
+     * Makes the letters smaller when the widest pair does not fit its button,
+     * which depends on the phone's font. All letters in all rows get the same
+     * size. The buttons keep theirs, so this never starts another round.
+     */
+    private void fitQuickStartLetters() {
+        if (!isExpanded || quickStartRows.getChildCount() == 0) return;
+        float density = getResources().getDisplayMetrics().density;
+        float size = quickStartLetterSize(new OverlayPreferences(this));
+        List<StrokeTextView> all = new ArrayList<>();
+        float scale = 1;
+        for (int r = 0; r < quickStartRows.getChildCount(); r++) {
+            LinearLayout row = (LinearLayout) quickStartRows.getChildAt(r);
+            for (int i = 0; i < row.getChildCount(); i++) {
+                FrameLayout button = (FrameLayout) row.getChildAt(i);
+                if (!(button.getChildAt(0) instanceof StrokeTextView)) continue;
+                if (button.getWidth() == 0) return; // not laid out yet
+                StrokeTextView letters = (StrokeTextView) button.getChildAt(0);
+                all.add(letters);
+                Paint paint = new Paint(letters.getPaint());
+                paint.setTextSize(size);
+                float room = button.getWidth() - 2 * density; // a thin margin, so letters stay large
+                scale = Math.min(scale, room / paint.measureText(letters.getText().toString()));
+            }
+        }
+        quickStartScale = Math.max(0.75f, scale); // smaller is hard to read
+        for (StrokeTextView letters : all) {
+            if (Math.abs(letters.getTextSize() - size * quickStartScale) > 0.5f) {
+                letters.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * quickStartScale);
             }
         }
     }

@@ -3,6 +3,7 @@ package com.timetracker.overlay;
 import android.app.Activity;
 import android.app.Dialog;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.InputType;
@@ -22,6 +23,8 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,7 +37,7 @@ public class QuickStartActivity extends Activity {
     private SettingsUi ui;
     private OverlayPreferences prefs;
     private LinearLayout content;
-    private List<QuickStart> buttons;
+    private List<List<QuickStart>> rows;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -47,127 +50,246 @@ public class QuickStartActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        buttons = prefs.getQuickStart(); // an Import can have changed them
+        rows = prefs.getQuickStart(); // an Import can have changed them
         render();
     }
 
     private void saveAndRender() {
-        prefs.setQuickStart(buttons);
+        rows.removeIf(List::isEmpty);
+        prefs.setQuickStart(rows);
         render();
     }
 
     private void render() {
         content.removeAllViews();
-        ui.note(content, "Up to " + QuickStart.MAX + " buttons below the timeline. They show when "
-            + "the overlay is expanded. One tap starts the activity.");
+        ui.note(content, "Buttons below the timeline that start an activity with one tap. They show "
+            + "when the overlay is expanded. A row holds up to " + QuickStart.MAX_PER_ROW
+            + " buttons, and you can make as many rows as you like.");
+        if (!rows.isEmpty()) content.addView(preview());
 
+        // One list with everything, so a button can be dragged to any row
         LinearLayout list = ui.column();
-        LinearLayout card = ui.card(content);
-        card.addView(list);
-        for (int i = 0; i < buttons.size(); i++) {
-            final int index = i;
-            QuickStart q = buttons.get(i);
-            ImageView handle = ui.icon(R.drawable.ic_drag_handle, SettingsUi.HINT);
-            handle.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
-            handle.setContentDescription("Drag to move " + q.name);
-            handle.setLayoutParams(new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
-            LinearLayout item = ui.column();
-            // The first line is invisible, so every row has the same height
-            View line = new View(this);
-            line.setBackgroundColor(i == 0 ? SettingsUi.CARD : SettingsUi.BACKGROUND);
-            item.addView(line, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(1)));
-            ui.row(item, face(q), q.name, null, handle, v -> edit(index));
-            item.setBackgroundColor(SettingsUi.CARD); // so a dragged row covers the others
-            list.addView(item);
-            handle.setOnTouchListener(new DragToSort(list, item));
+        content.addView(list);
+        for (int r = 0; r < rows.size(); r++) {
+            List<QuickStart> row = rows.get(r);
+            addHeader(list, "Row " + (r + 1));
+            boolean full = row.size() >= QuickStart.MAX_PER_ROW;
+            for (int i = 0; i < row.size(); i++) {
+                addButton(list, r, i, i == 0, full && i == row.size() - 1);
+            }
+            if (!full) addAddLine(list, r, "Add a button", false);
         }
+        addHeader(list, rows.isEmpty() ? "Row 1" : "New row");
+        addAddLine(list, -1, rows.isEmpty() ? "Add the first button" : "Add a button in a new row", true);
+        if (QuickStart.all(rows).size() > 1) {
+            ui.note(content, "Drag a button by its handle to move it, also to another row or to "
+                + "the new row.");
+        }
+    }
 
-        int left = QuickStart.MAX - buttons.size();
-        if (left > 0) {
-            ui.row(card, ui.icon(R.drawable.ic_add, SettingsUi.ACCENT), "Add a quick button",
-                buttons.isEmpty() ? "None yet, so the overlay shows no row"
-                    : left + (left == 1 ? " place left" : " places left"),
-                null, v -> edit(-1));
+    /** The rows as the overlay shows them: each one fills the width, shared equally. */
+    private View preview() {
+        LinearLayout card = ui.column();
+        card.setBackground(ui.rounded(SettingsUi.CARD, 16));
+        card.setPadding(ui.dp(12), ui.dp(7), ui.dp(12), ui.dp(12));
+        for (List<QuickStart> row : rows) {
+            LinearLayout line = new LinearLayout(this);
+            for (int i = 0; i < row.size(); i++) {
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ui.dp(34), 1);
+                lp.setMargins(i == 0 ? 0 : ui.dp(5), ui.dp(5), 0, 0);
+                line.addView(face(row.get(i)), lp);
+            }
+            card.addView(line);
         }
+        return card;
+    }
+
+    private void addHeader(LinearLayout list, String text) {
+        TextView tv = ui.text(text, 14, SettingsUi.ACCENT);
+        tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        tv.setPadding(ui.dp(8), ui.dp(18), ui.dp(8), ui.dp(8));
+        list.addView(tv);
+    }
+
+    private void addButton(LinearLayout list, int row, int index, boolean first, boolean last) {
+        QuickStart q = rows.get(row).get(index);
+        ImageView handle = ui.icon(R.drawable.ic_drag_handle, SettingsUi.HINT);
+        handle.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
+        handle.setContentDescription("Drag to move " + q.name);
+        handle.setLayoutParams(new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
+        View face = face(q);
+        face.setLayoutParams(new LinearLayout.LayoutParams(ui.dp(46), ui.dp(34)));
+        LinearLayout item = piece(first, last);
+        LinearLayout line = ui.row(item, face, q.name, null, handle, v -> edit(row, index));
+        line.setPadding(ui.dp(14), ui.dp(2), ui.dp(6), ui.dp(2));
+        item.setTag(q); // tells a button from the headers when a drag ends
+        list.addView(item);
+        handle.setOnTouchListener(new DragToSort(list, item));
+    }
+
+    private void addAddLine(LinearLayout list, int row, String text, boolean first) {
+        LinearLayout item = piece(first, true);
+        LinearLayout line = ui.row(item, ui.icon(R.drawable.ic_add, SettingsUi.ACCENT), text, null,
+            null, v -> edit(row, -1));
+        line.setMinimumHeight(ui.dp(48));
+        list.addView(item);
+    }
+
+    /** One line of a card, rounded where the card starts and ends, so a button can leave it. */
+    private LinearLayout piece(boolean first, boolean last) {
+        LinearLayout item = ui.column();
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(SettingsUi.CARD);
+        float top = first ? ui.dp(16) : 0, bottom = last ? ui.dp(16) : 0;
+        bg.setCornerRadii(new float[]{top, top, top, top, bottom, bottom, bottom, bottom});
+        item.setBackground(bg);
+        item.setClipToOutline(true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = first ? 0 : Math.max(1, ui.dp(1)); // the thin line between two pieces
+        item.setLayoutParams(lp);
+        return item;
     }
 
     /** The button as the overlay shows it: the letters or the icon on a rounded square. */
     private View face(QuickStart q) {
         FrameLayout box = new FrameLayout(this);
         box.setBackground(ui.rounded(SettingsUi.RAISED, 9));
-        box.setLayoutParams(new LinearLayout.LayoutParams(ui.dp(46), ui.dp(36)));
         if (q.drawable() != 0) {
             box.addView(ui.icon(q.drawable(), SettingsUi.TEXT),
                 new FrameLayout.LayoutParams(ui.dp(20), ui.dp(20), Gravity.CENTER));
         } else {
             TextView letters = ui.text(q.label, 15, SettingsUi.TEXT);
             letters.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            letters.setSingleLine(true);
             box.addView(letters, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         }
         return box;
     }
 
-    // ---- Sorting by dragging the handle ----
+    // ---- Moving a button by dragging its handle ----
 
     /**
-     * Moves a row with the finger. The other rows make place while it moves,
-     * and the new order is saved when the finger lifts.
+     * Moves a button with the finger, within its row or past the headers into
+     * another one. The other lines make place while it moves, the screen scrolls
+     * near its edges, and the new order is saved when the finger lifts.
      */
     private class DragToSort implements View.OnTouchListener {
         private final LinearLayout list;
         private final View item;
-        private float startY;
-        private int from, to;
+        private final ScrollView scroll;
+        private float startY, lastY;
+        private int startScroll, from, to;
+
+        private final Runnable scrollAtEdge = new Runnable() {
+            @Override
+            public void run() {
+                int[] at = new int[2];
+                scroll.getLocationOnScreen(at);
+                int edge = ui.dp(56), step = 0;
+                if (lastY < at[1] + edge) step = -ui.dp(6);
+                else if (lastY > at[1] + scroll.getHeight() - edge) step = ui.dp(6);
+                if (step != 0) {
+                    scroll.scrollBy(0, step);
+                    follow();
+                }
+                scroll.postOnAnimation(this);
+            }
+        };
 
         DragToSort(LinearLayout list, View item) {
             this.list = list;
             this.item = item;
+            this.scroll = (ScrollView) content.getParent();
         }
 
         @Override
         public boolean onTouch(View v, MotionEvent e) {
+            lastY = e.getRawY();
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
-                    startY = e.getRawY();
+                    startY = lastY;
+                    startScroll = scroll.getScrollY();
                     from = to = list.indexOfChild(item);
                     list.getParent().requestDisallowInterceptTouchEvent(true);
                     item.setZ(ui.dp(6));
+                    scroll.postOnAnimation(scrollAtEdge);
                     return true;
                 case MotionEvent.ACTION_MOVE:
-                    float dy = e.getRawY() - startY;
-                    int height = item.getHeight();
-                    dy = Math.max(-from * height, Math.min(dy, (list.getChildCount() - 1 - from) * height));
-                    item.setTranslationY(dy);
-                    to = from + Math.round(dy / height);
-                    for (int i = 0; i < list.getChildCount(); i++) {
-                        if (i == from) continue;
-                        int shift = (i > from && i <= to) ? -height : (i < from && i >= to) ? height : 0;
-                        list.getChildAt(i).setTranslationY(shift);
-                    }
+                    follow();
                     return true;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
-                    if (e.getActionMasked() == MotionEvent.ACTION_UP && to != from) {
-                        buttons.add(to, buttons.remove(from));
-                        prefs.setQuickStart(buttons);
-                    }
-                    // Draws every row in its place again. Posted, because removing
-                    // the touched row from inside its own touch event sends it a
+                    scroll.removeCallbacks(scrollAtEdge);
+                    if (e.getActionMasked() == MotionEvent.ACTION_UP && to != from) drop();
+                    // Draws every line in its place again. Posted, because removing
+                    // the touched line from inside its own touch event sends it a
                     // cancel, which would come back here halfway the removal.
                     content.post(QuickStartActivity.this::render);
                     return true;
             }
             return false;
         }
+
+        /** Puts the line under the finger, and shifts the ones it passed. */
+        private void follow() {
+            float dy = lastY - startY + scroll.getScrollY() - startScroll;
+            // Never above the first header, or past the end
+            dy = Math.max(list.getChildAt(0).getBottom() - item.getTop(),
+                Math.min(dy, list.getHeight() - item.getBottom()));
+            item.setTranslationY(dy);
+            float middle = item.getTop() + dy + item.getHeight() / 2f;
+            to = from;
+            for (int i = 1; i < list.getChildCount(); i++) {
+                View other = list.getChildAt(i);
+                float otherMiddle = (other.getTop() + other.getBottom()) / 2f;
+                if (i < from && otherMiddle > middle) {
+                    to = Math.min(to, i);
+                    other.setTranslationY(item.getHeight());
+                } else if (i > from && otherMiddle < middle) {
+                    to = i;
+                    other.setTranslationY(-item.getHeight());
+                } else if (i != from) {
+                    other.setTranslationY(0);
+                }
+            }
+        }
+
+        /** Reads the rows back from the new order: a header starts a row. */
+        private void drop() {
+            List<View> order = new ArrayList<>();
+            for (int i = 0; i < list.getChildCount(); i++) order.add(list.getChildAt(i));
+            order.add(to, order.remove(from));
+            List<List<QuickStart>> moved = new ArrayList<>();
+            for (View v : order) {
+                if (v instanceof TextView) {
+                    moved.add(new ArrayList<>());
+                } else if (v.getTag() instanceof QuickStart) {
+                    moved.get(moved.size() - 1).add((QuickStart) v.getTag());
+                }
+            }
+            for (List<QuickStart> row : moved) {
+                if (row.size() > QuickStart.MAX_PER_ROW) {
+                    Toast.makeText(QuickStartActivity.this, "That row is full: "
+                        + QuickStart.MAX_PER_ROW + " buttons", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+            }
+            moved.removeIf(List::isEmpty);
+            rows = moved;
+            prefs.setQuickStart(rows);
+        }
     }
 
     // ---- Adding and changing one button ----
 
-    /** @param index the button to change, or -1 to add one */
-    private void edit(int index) {
-        QuickStart old = index < 0 ? null : buttons.get(index);
+    /**
+     * @param row   its row, or -1 for a new row at the end
+     * @param index the button to change, or -1 to add one at the end of the row
+     */
+    private void edit(int row, int index) {
+        QuickStart old = index < 0 ? null : rows.get(row).get(index);
         boolean showsIcon = old != null && old.drawable() != 0;
         final String[] icon = {showsIcon ? old.icon : QuickIcons.names().get(0)};
         // The letters follow the activity's name until they were typed by hand
@@ -251,7 +373,7 @@ public class QuickStartActivity extends Activity {
         if (old != null) {
             Button remove = ui.button("Remove", false);
             remove.setOnClickListener(v -> {
-                buttons.remove(index);
+                rows.get(row).remove(index);
                 dialog.dismiss();
                 saveAndRender();
             });
@@ -271,7 +393,9 @@ public class QuickStartActivity extends Activity {
             }
             boolean showIcon = iconsBox.getVisibility() == View.VISIBLE;
             QuickStart q = new QuickStart(n, letters.getText().toString(), showIcon ? icon[0] : "");
-            if (old == null) buttons.add(q); else buttons.set(index, q);
+            if (row < 0) rows.add(new ArrayList<>());
+            List<QuickStart> target = rows.get(row < 0 ? rows.size() - 1 : row);
+            if (old == null) target.add(q); else target.set(index, q);
             dialog.dismiss();
             saveAndRender();
         });

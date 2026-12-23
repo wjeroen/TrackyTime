@@ -149,9 +149,9 @@ public class OverlayPreferences {
             return new JSONArray();
         }
     }
-    List<QuickStart> getQuickStart() { return QuickStart.fromJson(getQuickStartJson()); }
-    void setQuickStart(List<QuickStart> list) {
-        sp.edit().putString(KEY_QUICK_START, QuickStart.toJson(list).toString()).apply();
+    List<List<QuickStart>> getQuickStart() { return QuickStart.fromJson(getQuickStartJson()); }
+    void setQuickStart(List<List<QuickStart>> rows) {
+        sp.edit().putString(KEY_QUICK_START, QuickStart.toJson(rows).toString()).apply();
     }
 
     // ---- Last chosen activity (uses separate SharedPreferences file) ----
