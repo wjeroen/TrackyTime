@@ -98,8 +98,7 @@ public class SettingsActivity extends Activity {
         ui.section(content, "App");
         LinearLayout app = ui.card(content);
         ui.link(app, R.drawable.ic_droplet, "Activity colors",
-            prefs.getDefaultTaskColor() == 0 ? "New activities get a random color"
-                : "New activities get one fixed color",
+            prefs.getDefaultTaskColor() == 0 ? "Random" : "One color",
             v -> open(PAGE_COLORS));
         ui.link(app, R.drawable.ic_clock, "Clock in full screen",
             prefs.isImmersiveClockEnabled() ? "On" : "Off", v -> open(PAGE_CLOCK));
@@ -119,14 +118,13 @@ public class SettingsActivity extends Activity {
         LinearLayout size = ui.card(content);
         ui.choice(size, "Size", SIZES, prefs.getSize(), prefs::setSize);
         LinearLayout[] expanded = new LinearLayout[2]; // the group and its options
-        ui.toggle(size, "Keep the same size when expanded",
-            "Expanded: the overlay shows its buttons and shortcuts", prefs.isSameSizeExpanded(), same -> {
-                prefs.setSameSizeExpanded(same);
-                // The first time a separate size shows, it starts at the current one
-                if (!same && !prefs.hasExpandedSize()) prefs.setExpandedSize(prefs.getSize());
-                ui.markSegment(expanded[1], prefs.getExpandedSize());
-                show(expanded[0], !same);
-            });
+        ui.toggle(size, "Same size when expanded", null, prefs.isSameSizeExpanded(), same -> {
+            prefs.setSameSizeExpanded(same);
+            // The first time a separate size shows, it starts at the current one
+            if (!same && !prefs.hasExpandedSize()) prefs.setExpandedSize(prefs.getSize());
+            ui.markSegment(expanded[1], prefs.getExpandedSize());
+            show(expanded[0], !same);
+        });
         expanded[0] = ui.group(size, !prefs.isSameSizeExpanded());
         expanded[1] = ui.choice(expanded[0], "Size when expanded", SIZES,
             prefs.getExpandedSize(), prefs::setExpandedSize);
@@ -144,7 +142,7 @@ public class SettingsActivity extends Activity {
             v -> v + " px", prefs::setStrokeWidth);
         ui.slider(text, "Opacity of buttons and hints", 25, 255, prefs.getUiElementsOpacity(),
             SettingsActivity::percentOf255, prefs::setUiElementsOpacity);
-        ui.note(content, "This also sets the opacity of the separator dot and the paused clock.");
+        ui.note(content, "Also for the separator dot and the paused clock.");
     }
 
     private void showBackground() {
@@ -180,8 +178,7 @@ public class SettingsActivity extends Activity {
     }
 
     private void showBreathing() {
-        ui.note(content, "While an activity runs, the background and the border slowly fade "
-            + "and come back. The sliders set how they look at the weakest point.");
+        ui.note(content, "The background and the border slowly fade while an activity runs.");
         LinearLayout card = ui.card(content);
         LinearLayout[] details = new LinearLayout[1];
         ui.toggle(card, "Breathing overlay", null, prefs.isOverlayPulseEnabled(), on -> {
@@ -208,14 +205,13 @@ public class SettingsActivity extends Activity {
             });
         if (isFixed) ui.color(card, "The color",
             prefs::getDefaultTaskColor, prefs::setDefaultTaskColor);
-        ui.note(content, "To change the color of an activity you already tracked, tap the "
-            + "palette next to it in the history.");
+        ui.note(content, "To change one activity, tap its palette in the history.");
     }
 
     private void showClock() {
         LinearLayout card = ui.card(content);
         ui.toggle(card, "Clock in full screen",
-            "Shows the time and the battery level while you watch a video or play a game",
+            "Time and battery during videos and games",
             prefs.isImmersiveClockEnabled(), on -> {
                 prefs.setImmersiveClockEnabled(on);
                 ClockService.sync(this);

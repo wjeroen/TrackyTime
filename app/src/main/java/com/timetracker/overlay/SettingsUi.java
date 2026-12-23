@@ -196,7 +196,7 @@ public class SettingsUi {
                       View.OnClickListener onClick) {
         ImageView arrow = icon(R.drawable.ic_chevron_right, HINT);
         arrow.setLayoutParams(new LinearLayout.LayoutParams(dp(20), dp(20)));
-        return row(card, icon == 0 ? null : icon(icon, ACCENT), title, sub, arrow, onClick);
+        return row(card, icon(icon, ACCENT), title, sub, arrow, onClick);
     }
 
     /** An on/off setting. A tap anywhere on the row switches it. */
