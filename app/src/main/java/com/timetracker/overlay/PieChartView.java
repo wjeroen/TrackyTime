@@ -65,10 +65,10 @@ public class PieChartView extends View {
         rect.set(padding, padding, size - padding, size - padding);
 
         if (entries == null || entries.isEmpty()) {
-            paint.setColor(0xFF333344);
+            paint.setColor(SettingsUi.CARD);
             canvas.drawArc(rect, 0, 360, true, paint);
             textPaint.setTextSize(size / 15f);
-            textPaint.setColor(0xFF888899);
+            textPaint.setColor(SettingsUi.HINT);
             canvas.drawText("No data", size / 2f, size / 2f + 10f, textPaint);
             return;
         }

@@ -27,8 +27,8 @@ import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 
 /**
- * The building blocks of the settings screens, so every screen looks the same:
- * a bar with a back arrow, and rounded cards that hold rows.
+ * The building blocks of the screens and pop-ups, so they all look the same: a
+ * bar with a back arrow, rounded cards that hold rows, buttons, and dialogs.
  */
 public class SettingsUi {
 
@@ -140,8 +140,8 @@ public class SettingsUi {
         return group;
     }
 
-    /** The thin line between two rows of a card. */
-    private void divider(LinearLayout card) {
+    /** The thin line between two rows of a card. Call it before each row is added. */
+    public void divider(LinearLayout card) {
         int count = card.getChildCount();
         // A group starts with its own line
         if (count > 0 && card.getChildAt(count - 1).getTag() != LINE) line(card);
@@ -298,6 +298,26 @@ public class SettingsUi {
         return box;
     }
 
+    /** The end of a dialog: Cancel, and the main action. Both close the dialog. */
+    public void dialogActions(Dialog dialog, LinearLayout box, String action, Runnable onAction) {
+        LinearLayout row = new LinearLayout(ctx);
+        row.setGravity(Gravity.END);
+        row.setPadding(0, dp(16), 0, 0);
+        Button cancel = button("Cancel", false);
+        cancel.setOnClickListener(v -> dialog.dismiss());
+        row.addView(cancel);
+        Button main = button(action, true);
+        main.setOnClickListener(v -> {
+            onAction.run();
+            dialog.dismiss();
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMarginStart(dp(8));
+        row.addView(main, lp);
+        box.addView(row);
+    }
+
     /** Shows the box. With keyboard, the keyboard opens at once. */
     public void showDialog(Dialog dialog, LinearLayout box, boolean keyboard) {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -352,8 +372,14 @@ public class SettingsUi {
     public Button button(String label, boolean filled) {
         Button b = new Button(ctx);
         b.setText(label);
-        b.setAllCaps(false);
         b.setTextSize(14);
+        style(b, filled);
+        return b;
+    }
+
+    /** Gives a button that already exists the same look. Its text size stays. */
+    public void style(Button b, boolean filled) {
+        b.setAllCaps(false);
         b.setTextColor(filled ? ON_ACCENT : TEXT);
         b.setStateListAnimator(null); // flat, no shadow
         b.setMinWidth(0);
@@ -361,8 +387,7 @@ public class SettingsUi {
         b.setMinHeight(0);
         b.setMinimumHeight(dp(40));
         b.setPadding(dp(18), 0, dp(18), 0);
-        b.setBackground(ripple(rounded(filled ? ACCENT : RAISED, 20), 20));
-        return b;
+        b.setBackground(ripple(rounded(filled ? ACCENT : RAISED, 24), 24));
     }
 
     public GradientDrawable rounded(int color, float radiusDp) {

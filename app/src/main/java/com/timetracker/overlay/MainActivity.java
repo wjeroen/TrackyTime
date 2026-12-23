@@ -1,11 +1,13 @@
 package com.timetracker.overlay;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.DatePickerDialog;
+import android.app.Dialog;
 import android.app.TimePickerDialog;
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -14,6 +16,7 @@ import android.provider.Settings;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
@@ -44,8 +47,9 @@ public class MainActivity extends Activity {
     private static final int EXPORT_FILE_CODE = 200;
     private static final int IMPORT_FILE_CODE = 201;
 
-    private Button toggleBtn, prevDayBtn, nextDayBtn, settingsBtn;
-    private Button dayViewBtn, weekViewBtn, exportBtn, importBtn;
+    private SettingsUi ui;
+    private Button toggleBtn;
+    private View prevDayBtn, nextDayBtn, exportBtn, importBtn, settingsBtn;
     private TextView dateText, totalTimeText;
     private PieChartView pieChart;
     private ColorBarView colorBar;
@@ -92,12 +96,11 @@ public class MainActivity extends Activity {
         dateFormat = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
         timeFormat = new SimpleDateFormat("HH:mm", Locale.US);
 
+        ui = new SettingsUi(this);
         toggleBtn = findViewById(R.id.toggleBtn);
         prevDayBtn = findViewById(R.id.prevDayBtn);
         nextDayBtn = findViewById(R.id.nextDayBtn);
         settingsBtn = findViewById(R.id.settingsBtn);
-        dayViewBtn = findViewById(R.id.dayViewBtn);
-        weekViewBtn = findViewById(R.id.weekViewBtn);
         exportBtn = findViewById(R.id.exportBtn);
         importBtn = findViewById(R.id.importBtn);
         dateText = findViewById(R.id.dateText);
@@ -106,6 +109,7 @@ public class MainActivity extends Activity {
         colorBar = findViewById(R.id.colorBar);
         historyContainer = findViewById(R.id.historyContainer);
 
+        applyLook();
         setupToggle();
         setupDateNav();
         setupViewToggle();
@@ -137,6 +141,24 @@ public class MainActivity extends Activity {
         refreshHandler.removeCallbacks(graphRefresh);
     }
 
+    // ======== Look ========
+
+    /** Gives the screen the look of the settings screens, see SettingsUi. */
+    private void applyLook() {
+        // 40dp to see, 48dp to touch
+        int gap = ui.dp(4);
+        for (View v : new View[]{exportBtn, importBtn, settingsBtn}) {
+            v.setBackground(new InsetDrawable(
+                ui.ripple(ui.rounded(SettingsUi.RAISED, 20), 20), 0, gap, 0, gap));
+        }
+        for (View v : new View[]{prevDayBtn, nextDayBtn}) {
+            v.setBackground(new InsetDrawable(
+                ui.ripple(ui.rounded(SettingsUi.RAISED, 20), 20), gap));
+        }
+        historyContainer.setBackground(ui.rounded(SettingsUi.CARD, 16));
+        historyContainer.setClipToOutline(true);
+    }
+
     // ======== Overlay toggle ========
 
     private void setupToggle() {
@@ -165,8 +187,9 @@ public class MainActivity extends Activity {
     }
 
     private void updateToggleButton() {
-        toggleBtn.setText(OverlayService.isOverlayVisible ?
-            "Stop Overlay" : "Start Overlay");
+        boolean visible = OverlayService.isOverlayVisible;
+        toggleBtn.setText(visible ? "Stop overlay" : "Start overlay");
+        ui.style(toggleBtn, !visible);
     }
 
     @Override
@@ -187,24 +210,13 @@ public class MainActivity extends Activity {
     // ======== Day / Week toggle ========
 
     private void setupViewToggle() {
-        updateViewToggleButtons();
-        dayViewBtn.setOnClickListener(v -> {
-            isWeekView = false;
-            updateViewToggleButtons();
+        LinearLayout segments = ui.segments(new String[]{"Day", "Week"}, isWeekView ? 1 : 0, i -> {
+            isWeekView = i == 1;
             updateDateDisplay();
             loadData();
         });
-        weekViewBtn.setOnClickListener(v -> {
-            isWeekView = true;
-            updateViewToggleButtons();
-            updateDateDisplay();
-            loadData();
-        });
-    }
-
-    private void updateViewToggleButtons() {
-        dayViewBtn.setAlpha(isWeekView ? 0.5f : 1.0f);
-        weekViewBtn.setAlpha(isWeekView ? 1.0f : 0.5f);
+        segments.setBackground(ui.rounded(SettingsUi.CARD, 12));
+        ((ViewGroup) findViewById(R.id.viewToggle)).addView(segments);
     }
 
     // ======== Date navigation ========
@@ -345,7 +357,7 @@ public class MainActivity extends Activity {
         if (rawEntries.isEmpty() && !showLive) {
             TextView empty = new TextView(this);
             empty.setText("No activities recorded");
-            empty.setTextColor(0xFF888899);
+            empty.setTextColor(SettingsUi.HINT);
             empty.setTextSize(14f);
             empty.setGravity(Gravity.CENTER);
             empty.setPadding(0, 48, 0, 48);
@@ -387,8 +399,10 @@ public class MainActivity extends Activity {
         EditText nameEdit = (EditText) item.findViewById(R.id.entryName);
         TextView startText = item.findViewById(R.id.entryStart);
         TextView durationText = item.findViewById(R.id.entryDuration);
-        Button colorBtn = item.findViewById(R.id.colorBtn);
-        Button deleteBtn = item.findViewById(R.id.deleteBtn);
+        View colorBtn = item.findViewById(R.id.colorBtn);
+        View deleteBtn = item.findViewById(R.id.deleteBtn);
+        colorBtn.setBackground(ui.ripple(null, 18));
+        deleteBtn.setBackground(ui.ripple(null, 18));
 
         GradientDrawable dotBg = new GradientDrawable();
         dotBg.setShape(GradientDrawable.OVAL);
@@ -444,17 +458,19 @@ public class MainActivity extends Activity {
 
         // Delete this individual entry
         deleteBtn.setOnClickListener(v -> {
-            new AlertDialog.Builder(this)
-                .setTitle("Delete")
-                .setMessage("Delete this entry?")
-                .setPositiveButton("Delete", (d, w) -> {
-                    dbHelper.deleteEntry(entry.getId());
-                    loadData();
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+            Dialog dialog = new Dialog(this);
+            LinearLayout box = ui.dialogBox("Delete");
+            TextView question = ui.text("Delete this entry?", 16, SettingsUi.TEXT);
+            question.setPadding(0, ui.dp(12), 0, 0);
+            box.addView(question);
+            ui.dialogActions(dialog, box, "Delete", () -> {
+                dbHelper.deleteEntry(entry.getId());
+                loadData();
+            });
+            ui.showDialog(dialog, box, false);
         });
 
+        ui.divider(historyContainer);
         historyContainer.addView(item);
     }
 
@@ -492,7 +508,7 @@ public class MainActivity extends Activity {
         nameText.setText(OverlayService.liveActivityName);
         nameText.setTextColor(0xFFCDD6F4);
         nameText.setTextSize(15f);
-        nameText.setTypeface(null, android.graphics.Typeface.BOLD);
+        nameText.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         textCol.addView(nameText);
 
         // "Start: 15:30 · Duration: 12m so far". Minute resolution on purpose:
@@ -523,16 +539,10 @@ public class MainActivity extends Activity {
         liveLabel.setText(paused ? "❚❚ PAUSED" : "● REC");
         liveLabel.setTextColor(paused ? 0xFFFFA726 : 0xFFE53935);
         liveLabel.setTextSize(12f);
-        liveLabel.setTypeface(null, android.graphics.Typeface.BOLD);
+        liveLabel.setTypeface(null, Typeface.BOLD);
         item.addView(liveLabel);
 
-        // Bottom margin
-        LinearLayout.LayoutParams itemParams = new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT);
-        itemParams.setMargins(0, 0, 0, (int)(4*d));
-        item.setLayoutParams(itemParams);
-
+        ui.divider(historyContainer);
         historyContainer.addView(item);
     }
 
@@ -541,9 +551,9 @@ public class MainActivity extends Activity {
     private void showDurationEditor(ActivityEntry entry) {
         float d = getResources().getDisplayMetrics().density;
 
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding((int)(20*d), (int)(16*d), (int)(20*d), (int)(8*d));
+        Dialog dialog = new Dialog(this);
+        LinearLayout layout = ui.dialogBox("Edit duration");
+        addSpacer(layout, 12);
 
         // Show current duration
         int curH = entry.getDurationSeconds() / 3600;
@@ -615,27 +625,23 @@ public class MainActivity extends Activity {
         secsRow.addView(secsLabel);
         layout.addView(secsRow);
 
-        new AlertDialog.Builder(this)
-            .setTitle("Edit Duration")
-            .setView(layout)
-            .setPositiveButton("Save", (dialog, which) -> {
-                try {
-                    int h = Integer.parseInt(hoursInput.getText().toString().trim());
-                    int m = Integer.parseInt(minsInput.getText().toString().trim());
-                    int s = Integer.parseInt(secsInput.getText().toString().trim());
-                    int totalSec = h * 3600 + m * 60 + s;
-                    if (totalSec > 0) {
-                        dbHelper.updateEntryDuration(entry.getId(), totalSec);
-                        loadData();
-                    } else {
-                        Toast.makeText(this, "Duration must be > 0", Toast.LENGTH_SHORT).show();
-                    }
-                } catch (NumberFormatException e) {
-                    Toast.makeText(this, "Invalid number", Toast.LENGTH_SHORT).show();
+        ui.dialogActions(dialog, layout, "Save", () -> {
+            try {
+                int h = Integer.parseInt(hoursInput.getText().toString().trim());
+                int m = Integer.parseInt(minsInput.getText().toString().trim());
+                int s = Integer.parseInt(secsInput.getText().toString().trim());
+                int totalSec = h * 3600 + m * 60 + s;
+                if (totalSec > 0) {
+                    dbHelper.updateEntryDuration(entry.getId(), totalSec);
+                    loadData();
+                } else {
+                    Toast.makeText(this, "Duration must be > 0", Toast.LENGTH_SHORT).show();
                 }
-            })
-            .setNegativeButton("Cancel", null)
-            .show();
+            } catch (NumberFormatException e) {
+                Toast.makeText(this, "Invalid number", Toast.LENGTH_SHORT).show();
+            }
+        });
+        ui.showDialog(dialog, layout, false);
     }
 
     // ======== Start time editor ========
@@ -648,14 +654,12 @@ public class MainActivity extends Activity {
      * the duration editor instead.
      */
     private void showStartTimeEditor(ActivityEntry entry) {
-        float d = getResources().getDisplayMetrics().density;
-
         Calendar startCal = Calendar.getInstance();
         startCal.setTimeInMillis(entry.getStartTime());
 
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding((int)(20*d), (int)(16*d), (int)(20*d), (int)(8*d));
+        Dialog dialog = new Dialog(this);
+        LinearLayout layout = ui.dialogBox("Edit start time");
+        addSpacer(layout, 12);
 
         TextView currentLabel = new TextView(this);
         currentLabel.setText("Current: " + dateFormat.format(startCal.getTime())
@@ -670,13 +674,15 @@ public class MainActivity extends Activity {
         LinearLayout pickerRow = new LinearLayout(this);
         pickerRow.setOrientation(LinearLayout.HORIZONTAL);
 
-        Button dateBtn = new Button(this, null, android.R.attr.buttonBarButtonStyle);
-        dateBtn.setTextColor(0xFF8AB4F8);
-        Button timeBtn = new Button(this, null, android.R.attr.buttonBarButtonStyle);
-        timeBtn.setTextColor(0xFF8AB4F8);
+        Button dateBtn = ui.button("", false);
+        Button timeBtn = ui.button("", false);
         pickerRow.addView(dateBtn);
-        pickerRow.addView(timeBtn);
+        LinearLayout.LayoutParams timeLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        timeLp.setMarginStart(ui.dp(8));
+        pickerRow.addView(timeBtn, timeLp);
         layout.addView(pickerRow);
+        addSpacer(layout, 8);
 
         CheckBox addToDurationCb = new CheckBox(this);
         addToDurationCb.setTextColor(0xFFCDD6F4);
@@ -723,23 +729,19 @@ public class MainActivity extends Activity {
             refresh.run();
         }, startCal.get(Calendar.HOUR_OF_DAY), startCal.get(Calendar.MINUTE), true).show());
 
-        new AlertDialog.Builder(this)
-            .setTitle("Edit Start Time")
-            .setView(layout)
-            .setPositiveButton("Save", (dialog, which) -> {
-                long newStart = startCal.getTimeInMillis();
-                if (newStart == entry.getStartTime()) return;
-                long deltaSec = (entry.getStartTime() - newStart) / 1000;
-                dbHelper.updateEntryStart(entry.getId(), newStart,
-                    dateFormat.format(new Date(newStart)));
-                if (deltaSec > 0 && addToDurationCb.isChecked()) {
-                    dbHelper.updateEntryDuration(entry.getId(),
-                        entry.getDurationSeconds() + (int) deltaSec);
-                }
-                loadData();
-            })
-            .setNegativeButton("Cancel", null)
-            .show();
+        ui.dialogActions(dialog, layout, "Save", () -> {
+            long newStart = startCal.getTimeInMillis();
+            if (newStart == entry.getStartTime()) return;
+            long deltaSec = (entry.getStartTime() - newStart) / 1000;
+            dbHelper.updateEntryStart(entry.getId(), newStart,
+                dateFormat.format(new Date(newStart)));
+            if (deltaSec > 0 && addToDurationCb.isChecked()) {
+                dbHelper.updateEntryDuration(entry.getId(),
+                    entry.getDurationSeconds() + (int) deltaSec);
+            }
+            loadData();
+        });
+        ui.showDialog(dialog, layout, false);
     }
 
     private void showEntryColorPicker(ActivityEntry entry) {
@@ -754,17 +756,10 @@ public class MainActivity extends Activity {
     // ======== Export / Import ========
 
     private void exportData() {
-        float d = getResources().getDisplayMetrics().density;
-
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding((int)(20*d), (int)(12*d), (int)(20*d), (int)(8*d));
-
-        TextView rangeLabel = new TextView(this);
-        rangeLabel.setText("Date Range");
-        rangeLabel.setTextColor(0xFFCDD6F4);
-        rangeLabel.setTextSize(15f);
-        layout.addView(rangeLabel);
+        Dialog dialog = new Dialog(this);
+        LinearLayout layout = ui.dialogBox("Export");
+        addSpacer(layout, 12);
+        layout.addView(ui.text("Date range", 13, SettingsUi.HINT));
 
         // Same id-by-index pattern as the size RadioGroup in settings
         RadioGroup rangeGroup = new RadioGroup(this);
@@ -787,31 +782,27 @@ public class MainActivity extends Activity {
         settingsCb.setChecked(true); // old exports always included settings
         layout.addView(settingsCb);
 
-        new AlertDialog.Builder(this)
-            .setTitle("Export")
-            .setView(layout)
-            .setPositiveButton("Next", (dialog, which) -> {
-                boolean includeSettings = settingsCb.isChecked();
-                int sel = rangeGroup.getCheckedRadioButtonId();
-                String today = dateFormat.format(new Date());
-                if (sel == 0) {
-                    // Today
-                    launchExportFilePicker(today, today, includeSettings);
-                } else if (sel == 1) {
-                    // Past week: the last 7 days including today
-                    Calendar cal = Calendar.getInstance();
-                    cal.add(Calendar.DAY_OF_MONTH, -6);
-                    launchExportFilePicker(dateFormat.format(cal.getTime()), today, includeSettings);
-                } else if (sel == 3) {
-                    // Custom: pick start and end dates
-                    showCustomRangePicker(includeSettings);
-                } else {
-                    // All time
-                    launchExportFilePicker(null, null, includeSettings);
-                }
-            })
-            .setNegativeButton("Cancel", null)
-            .show();
+        ui.dialogActions(dialog, layout, "Next", () -> {
+            boolean includeSettings = settingsCb.isChecked();
+            int sel = rangeGroup.getCheckedRadioButtonId();
+            String today = dateFormat.format(new Date());
+            if (sel == 0) {
+                // Today
+                launchExportFilePicker(today, today, includeSettings);
+            } else if (sel == 1) {
+                // Past week: the last 7 days including today
+                Calendar cal = Calendar.getInstance();
+                cal.add(Calendar.DAY_OF_MONTH, -6);
+                launchExportFilePicker(dateFormat.format(cal.getTime()), today, includeSettings);
+            } else if (sel == 3) {
+                // Custom: pick start and end dates
+                showCustomRangePicker(includeSettings);
+            } else {
+                // All time
+                launchExportFilePicker(null, null, includeSettings);
+            }
+        });
+        ui.showDialog(dialog, layout, false);
     }
 
     /** Custom range: two chained system date pickers (start, then end). */

@@ -27,7 +27,7 @@
 - **Live-update**: changing any setting (colors, size, border, opacity) updates the overlay instantly, no restart needed. Includes quick-select row text/icon colors and sizes. Changing a task's color in the app immediately updates the timeline bar colors on the overlay.
 
 ### Start/stop shortcut
-- **Long-press the app icon → "Start/stop overlay"** does the same as the app's Start/Stop Overlay button without opening the app: when the pill shows, it stops the overlay (the running activity is saved, exactly like the button), otherwise it starts it, showing the last chosen activity paused. If the overlay permission is missing, the permission screen opens first, like with the button.
+- **Long-press the app icon → "Start/stop overlay"** does the same as the app's Start/Stop overlay button without opening the app: when the pill shows, it stops the overlay (the running activity is saved, exactly like the button), otherwise it starts it, showing the last chosen activity paused. If the overlay permission is missing, the permission screen opens first, like with the button.
 - It runs on an invisible screen (`ToggleOverlayActivity`) that closes right away, so whatever app was on screen stays there.
 - **Two kinds of entry**, so other apps can trigger it too:
   - an **app shortcut**, for the launcher and for gesture and automation apps that run app shortcuts (for example One Hand Operation+, or Samsung Modes and Routines with "Open an app or do an app action")
@@ -115,8 +115,8 @@
 | `app/src/main/java/.../QuickIcons.java` | The icons a quick button can show, by their Lucide name |
 | `app/src/main/java/.../SettingsActivity.java` | The settings: the list and its pages. A new setting is a new row on its page, a new topic is a new page |
 | `app/src/main/java/.../ColorPicker.java` | The color picker for activities and settings, a grid with a brightness row |
-| `app/src/main/java/.../SettingsUi.java` | Building blocks of the settings screens: the bar with a back arrow, cards, rows, switches, sliders, choices, dialogs |
-| `app/src/main/res/drawable/` | Vector drawable icons (add, open, remove, close) used in overlay buttons, the `lucide_*` icons for quick buttons, the icons of the settings, plus the app launcher icon (`ic_launcher.xml`, hand-editable paths) |
+| `app/src/main/java/.../SettingsUi.java` | The look of the app in one place. Building blocks of the screens and pop-ups: the bar with a back arrow, cards, rows, buttons, switches, sliders, choices, dialogs |
+| `app/src/main/res/drawable/` | Vector drawable icons (add, open, remove, close) used in overlay buttons, the `lucide_*` icons for quick buttons, the icons of the main screen and the settings, plus the app launcher icon (`ic_launcher.xml`, hand-editable paths) |
 | `app/src/main/assets/lucide-license.txt` | License of the Lucide icons, ships inside the app |
 | `app/src/main/java/.../DatabaseHelper.java` | SQLite storage + `getColorForName()` / `updateColorByName()` / `updateEntryNameAndColor()` / date range queries / export/import. All name matching is case/space-insensitive via `LOWER(TRIM())` |
 | `app/src/main/java/.../ActivityEntry.java` | Data model + `normalizeName()` helper (trim, collapse spaces, lowercase) |
@@ -124,7 +124,7 @@
 | `app/src/main/java/.../StrokeTextView.java` | Custom TextView with TV subtitle-style text stroke/outline, auto-contrast via ITU BT.601 brightness (black stroke for light text, white for dark) |
 | `app/src/main/java/.../StrokeEditText.java` | Custom EditText with same stroke/outline, uses Layout.draw() directly to bypass Editor's hardware-acceleration cache |
 | `app/src/main/java/.../StrokeImageView.java` | Custom ImageView with same stroke outline, draws icon at 8 offset positions in contrasting color, then normally on top (same auto-contrast as StrokeTextView) |
-| `app/src/main/java/.../ToggleOverlayActivity.java` | Invisible screen behind the "Start/stop overlay" shortcut: does what the Start/Stop Overlay button does, then closes. Publishes the app shortcut in code and answers `ACTION_CREATE_SHORTCUT` for the older shortcut picker |
+| `app/src/main/java/.../ToggleOverlayActivity.java` | Invisible screen behind the "Start/stop overlay" shortcut: does what the Start/Stop overlay button does, then closes. Publishes the app shortcut in code and answers `ACTION_CREATE_SHORTCUT` for the older shortcut picker |
 | `app/src/main/java/.../BootReceiver.java` | Auto-starts ClockService on boot when immersive clock is enabled |
 | `app/src/main/java/.../OverlayPreferences.java` | SharedPreferences for overlay appearance (bg/text/border colors, border width, opacity, size + same-size-when-expanded toggle + size when expanded, overlay pulse toggle + breathing transparency/brightness/grayscale, task color bg mode + brightness, text stroke toggle + stroke width, UI elements opacity, quick-select activities, quick buttons, color change signal) + crash recovery checkpoint (separate `crash_recovery` file) + last chosen activity name (separate `overlay_state` file) |
 | `.github/workflows/android.yml` | GitHub Actions workflow, builds APK on every push |
@@ -212,7 +212,7 @@ Because the CI keystore exists only as a GitHub secret, local builds are signed 
 ## Notes
 
 - Requires Android 8.0+ (API 26) for overlay + foreground service
-- No external dependencies, pure Android SDK. The quick button icons come from [Lucide](https://lucide.dev) and are bundled as drawables
+- No external dependencies, pure Android SDK. The icons come from [Lucide](https://lucide.dev) and are bundled as drawables
 - Data persists in SQLite across app restarts
 - Overlay runs as foreground service (won't be killed by OS)
 - compileSdk: 34 (Android 14), needed for `specialUse` foreground service type

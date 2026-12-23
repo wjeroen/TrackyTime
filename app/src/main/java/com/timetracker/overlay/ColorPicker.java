@@ -146,16 +146,15 @@ class ColorPicker {
         btnRowLp.setMargins(0, (int)(8 * d), 0, 0);
         buttonRow.setLayoutParams(btnRowLp);
 
-        Button cancelBtn = new Button(ctx, null, android.R.attr.buttonBarButtonStyle);
-        cancelBtn.setText("CANCEL");
-        cancelBtn.setTextColor(0xFFBBBBBB);
-
-        Button okBtn = new Button(ctx, null, android.R.attr.buttonBarButtonStyle);
-        okBtn.setText("OK");
-        okBtn.setTextColor(0xFF8AB4F8);
+        SettingsUi ui = new SettingsUi(ctx);
+        Button cancelBtn = ui.button("Cancel", false);
+        Button okBtn = ui.button("OK", true);
+        LinearLayout.LayoutParams okLp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        okLp.setMarginStart((int)(8 * d));
 
         buttonRow.addView(cancelBtn);
-        buttonRow.addView(okBtn);
+        buttonRow.addView(okBtn, okLp);
         root.addView(buttonRow);
 
         // Plain Dialog, no AlertDialog minimum-width / internal-padding nonsense
@@ -183,10 +182,7 @@ class ColorPicker {
 
         dialog.show();
         if (dialog.getWindow() != null) {
-            GradientDrawable dialogBg = new GradientDrawable();
-            dialogBg.setColor(0xFF303030);
-            dialogBg.setCornerRadius(16 * d);
-            dialog.getWindow().setBackgroundDrawable(dialogBg);
+            dialog.getWindow().setBackgroundDrawable(ui.rounded(SettingsUi.CARD, 20));
             dialog.getWindow().setLayout(
                 android.view.WindowManager.LayoutParams.WRAP_CONTENT,
                 android.view.WindowManager.LayoutParams.WRAP_CONTENT);
