@@ -22,6 +22,11 @@
         </activity>
 
         <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:label="Settings" />
+
+        <activity
             android:name=".QuickStartActivity"
             android:exported="false"
             android:label="Quick buttons"

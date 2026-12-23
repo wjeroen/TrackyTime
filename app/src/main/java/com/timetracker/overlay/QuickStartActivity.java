@@ -10,8 +10,6 @@ import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.Window;
-import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.ArrayAdapter;
@@ -176,13 +174,8 @@ public class QuickStartActivity extends Activity {
         final boolean[] ownLetters = {
             old != null && !old.label.equals(QuickStart.defaultLabel(old.name))};
 
-        LinearLayout box = ui.column();
-        box.setPadding(ui.dp(20), ui.dp(18), ui.dp(20), ui.dp(14));
-
-        TextView title = ui.text(old == null ? "Add a quick button" : "Change the quick button",
-            18, SettingsUi.TEXT);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        box.addView(title);
+        LinearLayout box = ui.dialogBox(
+            old == null ? "Add a quick button" : "Change the quick button");
 
         box.addView(label("Activity to start"));
         AutoCompleteTextView name = new AutoCompleteTextView(this);
@@ -251,7 +244,6 @@ public class QuickStartActivity extends Activity {
         }));
 
         Dialog dialog = new Dialog(this);
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
 
         LinearLayout actions = new LinearLayout(this);
         actions.setGravity(Gravity.CENTER_VERTICAL);
@@ -289,20 +281,7 @@ public class QuickStartActivity extends Activity {
         actions.addView(save, saveLp);
         box.addView(actions);
 
-        ScrollView scroll = new ScrollView(this); // a small screen with the keyboard open
-        scroll.addView(box);
-        dialog.setContentView(scroll);
-        dialog.show();
-        Window window = dialog.getWindow();
-        if (window != null) {
-            window.setBackgroundDrawable(ui.rounded(SettingsUi.CARD, 20));
-            int width = getResources().getDisplayMetrics().widthPixels;
-            window.setLayout(Math.min(width - ui.dp(32), ui.dp(420)),
-                WindowManager.LayoutParams.WRAP_CONTENT);
-            if (old == null) window.setSoftInputMode(
-                WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
-                    | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        }
+        ui.showDialog(dialog, box, old == null);
         if (old == null) name.requestFocus();
     }
 

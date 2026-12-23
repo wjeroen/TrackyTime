@@ -1,6 +1,7 @@
 package com.timetracker.overlay;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
@@ -11,40 +12,48 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.Switch;
 import android.widget.TextView;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import java.util.function.IntFunction;
+import java.util.function.IntSupplier;
 
 /**
  * The building blocks of the settings screens, so every screen looks the same:
  * a bar with a back arrow, and rounded cards that hold rows.
  */
-class SettingsUi {
+public class SettingsUi {
 
-    static final int BACKGROUND = 0xFF1E1E2E;
-    static final int CARD = 0xFF2A2A3C;
-    static final int RAISED = 0xFF45475A;
-    static final int TEXT = 0xFFCDD6F4;
-    static final int HINT = 0xFF9399B2;
-    static final int ACCENT = 0xFF89B4FA;
-    static final int ON_ACCENT = 0xFF11111B;
+    public static final int BACKGROUND = 0xFF1E1E2E;
+    public static final int CARD = 0xFF2A2A3C;
+    public static final int RAISED = 0xFF45475A;
+    public static final int TEXT = 0xFFCDD6F4;
+    public static final int HINT = 0xFF9399B2;
+    public static final int ACCENT = 0xFF89B4FA;
+    public static final int ON_ACCENT = 0xFF11111B;
     private static final int RIPPLE = 0x33FFFFFF;
+    private static final Object LINE = new Object(); // marks the lines between rows
 
     private final Context ctx;
     private final float density;
 
-    SettingsUi(Context ctx) {
+    public SettingsUi(Context ctx) {
         this.ctx = ctx;
         this.density = ctx.getResources().getDisplayMetrics().density;
     }
 
-    int dp(float v) { return Math.round(v * density); }
+    public int dp(float v) { return Math.round(v * density); }
 
     /** Fills the activity with a screen and returns the column its content goes in. */
-    LinearLayout screen(Activity activity, String title) {
+    public LinearLayout screen(Activity activity, String title) {
         LinearLayout root = column();
         root.setBackgroundColor(BACKGROUND);
 
@@ -74,13 +83,13 @@ class SettingsUi {
         return content;
     }
 
-    LinearLayout column() {
+    public LinearLayout column() {
         LinearLayout l = new LinearLayout(ctx);
         l.setOrientation(LinearLayout.VERTICAL);
         return l;
     }
 
-    TextView text(String s, float size, int color) {
+    public TextView text(String s, float size, int color) {
         TextView tv = new TextView(ctx);
         tv.setText(s);
         tv.setTextSize(size);
@@ -88,22 +97,30 @@ class SettingsUi {
         return tv;
     }
 
-    ImageView icon(int drawable, int color) {
+    public ImageView icon(int drawable, int color) {
         ImageView iv = new ImageView(ctx);
         iv.setImageResource(drawable);
         iv.setImageTintList(ColorStateList.valueOf(color));
         return iv;
     }
 
+    /** The colored title above a card. */
+    public void section(LinearLayout parent, String title) {
+        TextView tv = text(title, 14, ACCENT);
+        tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        tv.setPadding(dp(8), dp(parent.getChildCount() == 0 ? 4 : 20), dp(8), dp(8));
+        parent.addView(tv);
+    }
+
     /** Small explaining text above or below a card. */
-    TextView note(LinearLayout parent, String s) {
+    public TextView note(LinearLayout parent, String s) {
         TextView tv = text(s, 13, HINT);
         tv.setPadding(dp(8), dp(4), dp(8), dp(12));
         parent.addView(tv);
         return tv;
     }
 
-    LinearLayout card(LinearLayout parent) {
+    public LinearLayout card(LinearLayout parent) {
         LinearLayout card = column();
         card.setBackground(rounded(CARD, 16));
         card.setClipToOutline(true); // keeps the ripple of a row inside the corners
@@ -111,10 +128,28 @@ class SettingsUi {
         return card;
     }
 
+    /**
+     * Rows of a card that show and hide together, for settings that only matter
+     * while the one above them is on. Fill it like a card.
+     */
+    public LinearLayout group(LinearLayout card, boolean visible) {
+        LinearLayout group = column();
+        line(group);
+        group.setVisibility(visible ? View.VISIBLE : View.GONE);
+        card.addView(group);
+        return group;
+    }
+
     /** The thin line between two rows of a card. */
     private void divider(LinearLayout card) {
-        if (card.getChildCount() == 0) return;
+        int count = card.getChildCount();
+        // A group starts with its own line
+        if (count > 0 && card.getChildAt(count - 1).getTag() != LINE) line(card);
+    }
+
+    private void line(LinearLayout card) {
         View line = new View(ctx);
+        line.setTag(LINE);
         line.setBackgroundColor(BACKGROUND);
         card.addView(line, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
@@ -124,7 +159,7 @@ class SettingsUi {
      * One row: something on the left, a title with an optional line below it,
      * something on the right. Left, sub, right and onClick can be null.
      */
-    LinearLayout row(LinearLayout card, View left, String title, String sub, View right,
+    public LinearLayout row(LinearLayout card, View left, String title, String sub, View right,
                      View.OnClickListener onClick) {
         divider(card);
         LinearLayout row = new LinearLayout(ctx);
@@ -156,8 +191,132 @@ class SettingsUi {
         return row;
     }
 
+    /** A row that opens another page. */
+    public LinearLayout link(LinearLayout card, int icon, String title, String sub,
+                      View.OnClickListener onClick) {
+        ImageView arrow = icon(R.drawable.ic_chevron_right, HINT);
+        arrow.setLayoutParams(new LinearLayout.LayoutParams(dp(20), dp(20)));
+        return row(card, icon == 0 ? null : icon(icon, ACCENT), title, sub, arrow, onClick);
+    }
+
+    /** An on/off setting. A tap anywhere on the row switches it. */
+    public void toggle(LinearLayout card, String title, String sub, boolean on,
+                Consumer<Boolean> onChange) {
+        Switch sw = new Switch(ctx);
+        sw.setChecked(on);
+        sw.setClickable(false);
+        sw.setFocusable(false);
+        int[][] states = {{android.R.attr.state_checked}, {}};
+        sw.setThumbTintList(new ColorStateList(states, new int[]{ACCENT, HINT}));
+        sw.setTrackTintList(new ColorStateList(states, new int[]{ACCENT, HINT}));
+        row(card, null, title, sub, sw, v -> {
+            sw.toggle();
+            onChange.accept(sw.isChecked());
+        });
+    }
+
+    /** A setting with a few options, side by side below its title. */
+    public LinearLayout choice(LinearLayout card, String title, String[] options, int selected,
+                        IntConsumer onPick) {
+        LinearLayout box = tall(card);
+        box.addView(text(title, 16, TEXT));
+        LinearLayout segments = segments(options, selected, onPick);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(8);
+        box.addView(segments, lp);
+        return segments;
+    }
+
+    /**
+     * A setting with a slider. The value next to the title follows the finger,
+     * and the setting is saved when the finger lifts.
+     */
+    public void slider(LinearLayout card, String title, int min, int max, int value,
+                IntFunction<String> label, IntConsumer onSave) {
+        LinearLayout box = tall(card);
+        LinearLayout top = new LinearLayout(ctx);
+        top.addView(text(title, 16, TEXT), new LinearLayout.LayoutParams(
+            0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        TextView shown = text(label.apply(value), 15, ACCENT);
+        shown.setPadding(dp(8), 0, 0, 0);
+        top.addView(shown);
+        box.addView(top);
+
+        SeekBar bar = new SeekBar(ctx);
+        bar.setMin(min);
+        bar.setMax(max);
+        bar.setProgress(value);
+        bar.setContentDescription(title);
+        bar.setProgressTintList(ColorStateList.valueOf(ACCENT));
+        bar.setThumbTintList(ColorStateList.valueOf(ACCENT));
+        bar.setPadding(dp(8), dp(10), dp(8), dp(6));
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar sb, int v, boolean user) {
+                shown.setText(label.apply(v));
+            }
+            public void onStartTrackingTouch(SeekBar sb) {}
+            public void onStopTrackingTouch(SeekBar sb) { onSave.accept(sb.getProgress()); }
+        });
+        box.addView(bar);
+    }
+
+    /** A color setting. The picker shows each tap right away, and Cancel puts the old color back. */
+    public void color(LinearLayout card, String title, IntSupplier get, IntConsumer set) {
+        View swatch = new View(ctx);
+        swatch.setLayoutParams(new LinearLayout.LayoutParams(dp(36), dp(36)));
+        swatch.setBackground(swatch(get.getAsInt()));
+        IntConsumer pick = c -> {
+            set.accept(c);
+            swatch.setBackground(swatch(c));
+        };
+        row(card, null, title, null, swatch, v -> ColorPicker.show(ctx, get.getAsInt(), pick, pick));
+    }
+
+    private Drawable swatch(int color) {
+        GradientDrawable g = rounded(color, 8);
+        g.setStroke(dp(1), 0x44FFFFFF);
+        return g;
+    }
+
+    /** A row that holds more than a title: the padding of a row, filled by the caller. */
+    public LinearLayout tall(LinearLayout card) {
+        divider(card);
+        LinearLayout box = column();
+        box.setPadding(dp(14), dp(12), dp(14), dp(12));
+        card.addView(box);
+        return box;
+    }
+
+    /** The content of a dialog: a title, to be filled further by the caller. */
+    public LinearLayout dialogBox(String title) {
+        LinearLayout box = column();
+        box.setPadding(dp(20), dp(18), dp(20), dp(14));
+        TextView tv = text(title, 18, TEXT);
+        tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        box.addView(tv);
+        return box;
+    }
+
+    /** Shows the box. With keyboard, the keyboard opens at once. */
+    public void showDialog(Dialog dialog, LinearLayout box, boolean keyboard) {
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        ScrollView scroll = new ScrollView(ctx); // a small screen with the keyboard open
+        scroll.addView(box);
+        dialog.setContentView(scroll);
+        dialog.show();
+        Window window = dialog.getWindow();
+        if (window == null) return;
+        window.setBackgroundDrawable(rounded(CARD, 20));
+        int width = ctx.getResources().getDisplayMetrics().widthPixels;
+        window.setLayout(Math.min(width - dp(32), dp(420)), WindowManager.LayoutParams.WRAP_CONTENT);
+        if (keyboard) window.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+                | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+    }
+
     /** A choice between a few options, shown side by side. */
-    LinearLayout segments(String[] options, int selected, IntConsumer onPick) {
+    public LinearLayout segments(String[] options, int selected, IntConsumer onPick) {
         LinearLayout box = new LinearLayout(ctx);
         box.setBackground(rounded(BACKGROUND, 12));
         box.setPadding(dp(3), dp(3), dp(3), dp(3));
@@ -177,7 +336,8 @@ class SettingsUi {
         return box;
     }
 
-    private void markSegment(LinearLayout box, int selected) {
+    /** Shows another option as the chosen one, without calling onPick. */
+    public void markSegment(LinearLayout box, int selected) {
         for (int i = 0; i < box.getChildCount(); i++) {
             TextView option = (TextView) box.getChildAt(i);
             boolean on = i == selected;
@@ -189,7 +349,7 @@ class SettingsUi {
     }
 
     /** A rounded button, filled for the main action. */
-    Button button(String label, boolean filled) {
+    public Button button(String label, boolean filled) {
         Button b = new Button(ctx);
         b.setText(label);
         b.setAllCaps(false);
@@ -205,7 +365,7 @@ class SettingsUi {
         return b;
     }
 
-    GradientDrawable rounded(int color, float radiusDp) {
+    public GradientDrawable rounded(int color, float radiusDp) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
         g.setCornerRadius(dp(radiusDp));
@@ -213,7 +373,7 @@ class SettingsUi {
     }
 
     /** Touch feedback over a background, or over nothing when it is null. */
-    Drawable ripple(Drawable background, float radiusDp) {
+    public Drawable ripple(Drawable background, float radiusDp) {
         return new RippleDrawable(ColorStateList.valueOf(RIPPLE), background,
             rounded(0xFFFFFFFF, radiusDp));
     }
