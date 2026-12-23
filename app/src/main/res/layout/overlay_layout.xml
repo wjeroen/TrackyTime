@@ -96,6 +96,14 @@
         android:layout_marginTop="3dp"
         android:visibility="gone" />
 
+    <!-- Quick buttons: up to five, one tap starts an activity (populated programmatically, shown in edit mode) -->
+    <LinearLayout
+        android:id="@+id/quickStartRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:visibility="gone" />
+
     <!-- Quick-select activity rows (populated programmatically, shown in edit mode) -->
     <LinearLayout
         android:id="@+id/quickSelectContainer"

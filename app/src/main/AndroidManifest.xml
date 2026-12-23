@@ -21,6 +21,12 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".QuickStartActivity"
+            android:exported="false"
+            android:label="Quick buttons"
+            android:windowSoftInputMode="adjustResize" />
+
         <!--
             Invisible, closes right away. Exported because other apps (the home
             screen, gesture and automation apps) start it from their shortcuts.

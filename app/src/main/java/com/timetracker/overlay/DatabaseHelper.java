@@ -97,6 +97,21 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         return list;
     }
 
+    /** Every activity name once, the most recently tracked first. */
+    public List<String> getRecentNames(int limit) {
+        List<String> names = new ArrayList<>();
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor c = db.rawQuery(
+            "SELECT name, MAX(start_time) AS last FROM " + TABLE
+                + " GROUP BY LOWER(TRIM(name)) ORDER BY last DESC LIMIT " + limit, null);
+        while (c.moveToNext()) {
+            names.add(c.getString(0));
+        }
+        c.close();
+        db.close();
+        return names;
+    }
+
     /** Rename a single entry and update its color to match the new name. */
     public void updateEntryNameAndColor(long id, String name, int color) {
         SQLiteDatabase db = getWritableDatabase();

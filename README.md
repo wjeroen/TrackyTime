@@ -10,6 +10,7 @@
 - **Stop and start keeps the activity** → when the overlay starts again (app button or shortcut), the pill shows the last chosen activity, paused at 00:00, whether it was running or paused when it stopped. Stopping still saved what it tracked, so tapping the timer starts a new entry, dated from that tap by the 10-second rule below. The name is kept in its own small file (`overlay_state`), so it also comes back after a crash or a reboot.
 - **Drag anywhere** → reposition the pill on screen (clamped to screen bounds)
 - **Tap outside overlay** → releases keyboard focus (overlay stays expanded, phone becomes usable for typing elsewhere)
+- **Quick buttons** → up to five small buttons right below the timeline, shown when the overlay is expanded. One tap starts the activity (overlay stays expanded, focus released). When it is already the current activity, a tap resumes it if paused and changes nothing if it runs. Each button shows two letters (or an emoji) or an icon from Lucide. You add, change, sort (drag the handle) and remove them on their own screen: Settings → **Quick buttons below the timeline...** None by default, and then there is no row at all.
 - **+ add shortcut** → adds a quick-select row below the timeline. Type an activity name, then tap ▶ to instantly switch to it (overlay stays expanded, focus released). Tap X icon on a row to remove it. Shortcuts persist across sessions.
 - **Long-press +** → batch-add dialog: type or paste multiple activities, one per line, and they are appended to the end of the shortcut list (existing shortcuts are never touched). Includes a clipboard preview and a "Paste clipboard" button (the preview fills in once the dialog has focus, an Android privacy rule).
 - **Shortcut list changes made elsewhere** (an Import, for example) show up in the expanded overlay right away, so collapsing never saves stale rows over the new list.
@@ -64,8 +65,8 @@
 - Date navigation (prev/next day or week)
 - Export/Import/Settings buttons at the top (above history) for quick access
 - Settings: background color mode (custom/task color + brightness slider), text color, border color (accent), border width (0-6dp) + border opacity, background opacity, default task color (fixed or random), size (Small/Medium/Large/Extra Large) + "Keep the same size when expanded" toggle, which when unchecked shows a size when expanded (same choices, starts at the current size), breathing overlay toggle + transparency/brightness/grayscale sliders, text stroke toggle + stroke width slider (1-10, linear scaling, proportional to text size so stroke scales with overlay size like icon stroke does; anchored at 16sp Medium where setting 4 = original default), UI elements opacity (buttons, separator, hints, paused clock), immersive clock toggle
-- **Export**: tap Export → a dialog asks for a date range (**Today**, **Past week** = the last 7 days including today, **All time**, or **Custom** via start/end date pickers) plus an **Include settings** toggle (on by default). Saves the selected entries as JSON to any location (Google Drive, email, etc.). Quick-select shortcut names are always included; all customization settings are included when the toggle is on. The suggested filename reflects the range (e.g. `trackytime_backup_2026-07-12_to_2026-07-18.json`, all time keeps plain `trackytime_backup.json`).
-- **Import**: restore data from a JSON backup (skips duplicates). Restores quick-select shortcuts and settings when present in the file. Backward-compatible with older exports missing either field.
+- **Export**: tap Export → a dialog asks for a date range (**Today**, **Past week** = the last 7 days including today, **All time**, or **Custom** via start/end date pickers) plus an **Include settings** toggle (on by default). Saves the selected entries as JSON to any location (Google Drive, email, etc.). Quick-select shortcut names and quick buttons are always included; all customization settings are included when the toggle is on. The suggested filename reflects the range (e.g. `trackytime_backup_2026-07-12_to_2026-07-18.json`, all time keeps plain `trackytime_backup.json`).
+- **Import**: restore data from a JSON backup (skips duplicates). Restores quick-select shortcuts, quick buttons and settings when present in the file. Backward-compatible with older exports missing any of these fields.
 
 ### Consistent colors
 - Activities with the **same name always get the same color**, in pie chart, history, and across all days
@@ -98,12 +99,17 @@
 | `app/build.gradle` | Android build config: SDK versions, package name, build types |
 | `app/proguard-rules.pro` | ProGuard rules for release builds (currently empty) |
 | `app/src/main/AndroidManifest.xml` | Permissions + component declarations |
-| `app/src/main/java/.../OverlayService.java` | Foreground service: floating pill overlay, drift-proof timer, drag, tap-to-pause, expand/collapse/focus model, quick-select shortcuts with icon buttons, timeline bar, progressive pulse, breathing overlay (stroke-only border layer + bg darken/brighten), live-update settings, last chosen activity shown again (paused) on start. Runs only while the pill shows |
+| `app/src/main/java/.../OverlayService.java` | Foreground service: floating pill overlay, drift-proof timer, drag, tap-to-pause, expand/collapse/focus model, quick-select shortcuts with icon buttons, quick buttons, timeline bar, progressive pulse, breathing overlay (stroke-only border layer + bg darken/brighten), live-update settings, last chosen activity shown again (paused) on start. Runs only while the pill shows |
 | `app/src/main/java/.../ClockService.java` | Foreground service for the immersive clock (WindowInsets detection, time + battery pill), separate from the overlay. `ClockService.sync()` starts or stops it to match the setting |
 | `app/src/main/java/.../TimelineBarView.java` | Custom View: draws day timeline as proportional colored segments on a Canvas |
 | `app/src/main/java/.../MainActivity.java` | History view (individual entries, inline rename, live activity row that shows REC while recording and PAUSED while paused), pie chart, color bar, day/week toggle, date nav, color picker, export/import (with shortcuts), settings (border color + width) |
 | `app/src/main/java/.../ColorBarView.java` | Custom canvas-drawn horizontal stacked bar chart, groups activity time by color, sorted by hue then duration |
-| `app/src/main/res/drawable/` | Vector drawable icons (add, open, remove, close) used in overlay buttons, plus the app launcher icon (`ic_launcher.xml`, hand-editable paths) |
+| `app/src/main/java/.../QuickStart.java` | One quick button (activity name, two letters, optional icon): its rules, and its JSON form in the settings file and in a backup |
+| `app/src/main/java/.../QuickStartActivity.java` | The screen to add, change, sort and remove quick buttons |
+| `app/src/main/java/.../QuickIcons.java` | The icons a quick button can show, by their Lucide name |
+| `app/src/main/java/.../SettingsUi.java` | Building blocks of the settings screens: the bar with a back arrow, cards, rows, choices, buttons |
+| `app/src/main/res/drawable/` | Vector drawable icons (add, open, remove, close) used in overlay buttons, the `lucide_*` icons for quick buttons, plus the app launcher icon (`ic_launcher.xml`, hand-editable paths) |
+| `app/src/main/assets/lucide-license.txt` | License of the Lucide icons, ships inside the app |
 | `app/src/main/java/.../DatabaseHelper.java` | SQLite storage + `getColorForName()` / `updateColorByName()` / `updateEntryNameAndColor()` / date range queries / export/import. All name matching is case/space-insensitive via `LOWER(TRIM())` |
 | `app/src/main/java/.../ActivityEntry.java` | Data model + `normalizeName()` helper (trim, collapse spaces, lowercase) |
 | `app/src/main/java/.../PieChartView.java` | Custom canvas-drawn pie chart |
@@ -112,7 +118,7 @@
 | `app/src/main/java/.../StrokeImageView.java` | Custom ImageView with same stroke outline, draws icon at 8 offset positions in contrasting color, then normally on top (same auto-contrast as StrokeTextView) |
 | `app/src/main/java/.../ToggleOverlayActivity.java` | Invisible screen behind the "Start/stop overlay" shortcut: does what the Start/Stop Overlay button does, then closes. Publishes the app shortcut in code and answers `ACTION_CREATE_SHORTCUT` for the older shortcut picker |
 | `app/src/main/java/.../BootReceiver.java` | Auto-starts ClockService on boot when immersive clock is enabled |
-| `app/src/main/java/.../OverlayPreferences.java` | SharedPreferences for overlay appearance (bg/text/border colors, border width, opacity, size + same-size-when-expanded toggle + size when expanded, overlay pulse toggle + breathing transparency/brightness/grayscale, task color bg mode + brightness, text stroke toggle + stroke width, UI elements opacity, quick-select activities, color change signal) + crash recovery checkpoint (separate `crash_recovery` file) + last chosen activity name (separate `overlay_state` file) |
+| `app/src/main/java/.../OverlayPreferences.java` | SharedPreferences for overlay appearance (bg/text/border colors, border width, opacity, size + same-size-when-expanded toggle + size when expanded, overlay pulse toggle + breathing transparency/brightness/grayscale, task color bg mode + brightness, text stroke toggle + stroke width, UI elements opacity, quick-select activities, quick buttons, color change signal) + crash recovery checkpoint (separate `crash_recovery` file) + last chosen activity name (separate `overlay_state` file) |
 | `.github/workflows/android.yml` | GitHub Actions workflow, builds APK on every push |
 
 > **Note:** Java files live under `app/src/main/java/com/timetracker/overlay/`. The `...` above abbreviates that path.
@@ -133,6 +139,7 @@ TrackyTime/
 │   ├── proguard-rules.pro       ← ProGuard rules (empty for now)
 │   └── src/main/
 │       ├── AndroidManifest.xml  ← Permissions & components
+│       ├── assets/              ← License of the bundled icons
 │       ├── java/com/timetracker/overlay/
 │       │   ├── ActivityEntry.java
 │       │   ├── BootReceiver.java
@@ -143,6 +150,10 @@ TrackyTime/
 │       │   ├── OverlayPreferences.java
 │       │   ├── OverlayService.java
 │       │   ├── PieChartView.java
+│       │   ├── QuickIcons.java
+│       │   ├── QuickStart.java
+│       │   ├── QuickStartActivity.java
+│       │   ├── SettingsUi.java
 │       │   ├── StrokeEditText.java
 │       │   ├── StrokeImageView.java
 │       │   ├── StrokeTextView.java
@@ -191,7 +202,7 @@ Because the CI keystore exists only as a GitHub secret, local builds are signed 
 ## Notes
 
 - Requires Android 8.0+ (API 26) for overlay + foreground service
-- No external dependencies, pure Android SDK
+- No external dependencies, pure Android SDK. The quick button icons come from [Lucide](https://lucide.dev) and are bundled as drawables
 - Data persists in SQLite across app restarts
 - Overlay runs as foreground service (won't be killed by OS)
 - compileSdk: 34 (Android 14), needed for `specialUse` foreground service type

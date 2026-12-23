@@ -34,6 +34,7 @@ import android.text.InputType;
 import android.text.TextUtils;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -70,6 +71,7 @@ public class OverlayService extends Service {
     private StrokeImageView openAppBtn, closeBtn, addBtn;
     private StrokeEditText editText;
     private LinearLayout quickSelectContainer;
+    private LinearLayout quickStartRow;             // quick buttons, see QuickStart
     private GradientDrawable overlayBgFill;        // background fill (inset when border > 0)
     private GradientDrawable overlayBorderDrawable; // stroke-only border layer (null when border = 0)
     private boolean isExpanded = false;
@@ -125,6 +127,10 @@ public class OverlayService extends Service {
         if (isOverlayVisible && isExpanded && overlayView.findFocus() == null) {
             rebuildQuickSelectRows();
         }
+    };
+
+    private final Runnable rebuildQuickStartRunnable = () -> {
+        if (isOverlayVisible && isExpanded) rebuildQuickStartRow();
     };
 
     private static final int NOTIF_ID = 1001;
@@ -186,6 +192,10 @@ public class OverlayService extends Service {
                 timerHandler.removeCallbacks(rebuildQuickRunnable);
                 timerHandler.postDelayed(rebuildQuickRunnable, 150);
             }
+            if (OverlayPreferences.KEY_QUICK_START.equals(key)) {
+                timerHandler.removeCallbacks(rebuildQuickStartRunnable);
+                timerHandler.postDelayed(rebuildQuickStartRunnable, 150);
+            }
         };
         sp.registerOnSharedPreferenceChangeListener(prefsListener);
     }
@@ -202,6 +212,7 @@ public class OverlayService extends Service {
         closeBtn = overlayView.findViewById(R.id.closeBtn);
         timelineBar = overlayView.findViewById(R.id.timelineBar);
         quickSelectContainer = overlayView.findViewById(R.id.quickSelectContainer);
+        quickStartRow = overlayView.findViewById(R.id.quickStartRow);
 
         float density = getResources().getDisplayMetrics().density;
 
@@ -407,6 +418,8 @@ public class OverlayService extends Service {
             removeBtnParams.setMargins((int) (6 * density), 0, 0, 0);
             row.getChildAt(2).setLayoutParams(removeBtnParams);
         }
+
+        styleQuickStartRow();
     }
 
     // ---- Touch handling: each child handles drag + its own tap action ----
@@ -557,6 +570,7 @@ public class OverlayService extends Service {
         addBtn.setVisibility(View.VISIBLE);
         openAppBtn.setVisibility(View.VISIBLE);
         closeBtn.setVisibility(View.VISIBLE);
+        rebuildQuickStartRow();
         rebuildQuickSelectRows();
         gainFocus(editText);
     }
@@ -600,6 +614,7 @@ public class OverlayService extends Service {
         addBtn.setVisibility(View.GONE);
         openAppBtn.setVisibility(View.GONE);
         closeBtn.setVisibility(View.GONE);
+        quickStartRow.setVisibility(View.GONE);
         quickSelectContainer.setVisibility(View.GONE);
         applySize();
     }
@@ -1148,6 +1163,97 @@ public class OverlayService extends Service {
                 addQuickSelectRowWithName(name, false);
             }
         }
+    }
+
+    // ---- Quick buttons (up to five, below the timeline) ----
+
+    private void rebuildQuickStartRow() {
+        quickStartRow.removeAllViews();
+        for (QuickStart q : new OverlayPreferences(this).getQuickStart()) {
+            // A frame that takes the taps and draws the button's background,
+            // with the letters or the icon in its middle
+            FrameLayout button = new FrameLayout(this);
+            button.setContentDescription(q.name);
+            View face;
+            if (q.drawable() != 0) {
+                StrokeImageView icon = new StrokeImageView(this);
+                icon.setImageResource(q.drawable());
+                icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                face = icon;
+            } else {
+                StrokeTextView letters = new StrokeTextView(this);
+                letters.setText(q.label);
+                letters.setSingleLine(true);
+                letters.setIncludeFontPadding(false);
+                letters.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                face = letters;
+            }
+            button.addView(face);
+            button.setOnTouchListener((v, event) ->
+                handleDragTouch(event, () -> quickStart(q.name)));
+            quickStartRow.addView(button);
+        }
+        quickStartRow.setVisibility(quickStartRow.getChildCount() == 0 ? View.GONE : View.VISIBLE);
+        styleQuickStartRow();
+    }
+
+    /** Colors and sizes of the quick buttons, for the current settings and state. */
+    private void styleQuickStartRow() {
+        OverlayPreferences prefs = new OverlayPreferences(this);
+        float density = getResources().getDisplayMetrics().density;
+        float textSize = currentTextSize(prefs);
+        int textColor = prefs.getTextColor();
+        int gap = (int) (4 * density);
+        // Icons a little larger than the letters are tall, so both look the same size
+        int iconSize = (int) (textSize * 1.1f * density);
+
+        for (int i = 0; i < quickStartRow.getChildCount(); i++) {
+            FrameLayout button = (FrameLayout) quickStartRow.getChildAt(i);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                0, (int) (textSize * 1.75f * density), 1);
+            lp.setMargins(i == 0 ? 0 : gap, gap, 0, 0);
+            button.setLayoutParams(lp);
+
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(6 * density);
+            bg.setColor((textColor & 0x00FFFFFF) | 0x2B000000);
+            button.setBackground(bg);
+
+            View face = button.getChildAt(0);
+            if (face instanceof StrokeImageView) {
+                StrokeImageView icon = (StrokeImageView) face;
+                icon.setLayoutParams(new FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER));
+                icon.setImageTintList(ColorStateList.valueOf(0xFF000000 | textColor));
+                icon.setStrokeEnabled(prefs.isTextStrokeEnabled());
+                icon.setStrokeWidthScale(prefs.getStrokeWidth() / 4f);
+            } else {
+                StrokeTextView letters = (StrokeTextView) face;
+                letters.setLayoutParams(new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+                letters.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSize * 0.9f);
+                letters.setTextColor(textColor);
+                letters.setStrokeEnabled(prefs.isTextStrokeEnabled());
+                letters.setStrokeWidth(prefs.getStrokeWidth());
+            }
+        }
+    }
+
+    /**
+     * A tap on a quick button. Another activity starts, like with the play
+     * button of a shortcut row. The current one goes on when it was paused, and
+     * simply keeps running otherwise, so a second tap never splits an entry.
+     */
+    private void quickStart(String name) {
+        saveQuickSelectNames();
+        if (!ActivityEntry.normalizeName(name).equals(
+                ActivityEntry.normalizeName(currentActivityName))) {
+            startNewActivity(name);
+        } else {
+            editText.setText(currentActivityName); // drop a half-typed other name
+            if (!isRunning) resumeTimer();
+        }
+        releaseFocus();
     }
 
     // ---- Batch-add shortcuts (long-press on +) ----

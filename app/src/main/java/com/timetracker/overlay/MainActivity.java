@@ -1156,6 +1156,7 @@ public class MainActivity extends Activity {
             root.put("version", 1);
             root.put("entries", arr);
             root.put("quick_activities", shortcutsArr);
+            root.put("quick_start", prefs.getQuickStartJson());
 
             // Customization preferences, only when the export dialog toggle is on
             // (backward-compatible: import treats a missing field as "no settings")
@@ -1211,6 +1212,10 @@ public class MainActivity extends Activity {
                 new OverlayPreferences(this).setQuickActivities(shortcuts);
             }
 
+            // Restore the quick buttons if present (backward-compatible)
+            List<QuickStart> quickStart = QuickStart.fromJson(root.optJSONArray("quick_start"));
+            if (!quickStart.isEmpty()) new OverlayPreferences(this).setQuickStart(quickStart);
+
             // Restore customization preferences if present (backward-compatible)
             String prefsData = root.optString("preferences", null);
             if (prefsData != null && !prefsData.isEmpty()) {
@@ -1220,6 +1225,7 @@ public class MainActivity extends Activity {
             int count = dbHelper.importEntries(entries);
             String shortcutMsg = (shortcutsArr != null && shortcutsArr.length() > 0)
                 ? ", " + shortcutsArr.length() + " shortcuts" : "";
+            if (!quickStart.isEmpty()) shortcutMsg += ", " + quickStart.size() + " quick buttons";
             String prefsMsg = (prefsData != null && !prefsData.isEmpty()) ? ", settings" : "";
             Toast.makeText(this,
                 "Imported " + count + " new entries" + shortcutMsg + prefsMsg +
@@ -1240,6 +1246,18 @@ public class MainActivity extends Activity {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding((int)(20*d), (int)(12*d), (int)(20*d), (int)(8*d));
+
+        // Quick buttons have their own screen
+        Button quickStartBtn = new Button(this, null, android.R.attr.buttonBarButtonStyle);
+        quickStartBtn.setText("Quick buttons below the timeline...");
+        quickStartBtn.setAllCaps(false);
+        quickStartBtn.setTextSize(15f);
+        quickStartBtn.setTextColor(0xFF8AB4F8);
+        quickStartBtn.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        quickStartBtn.setPadding(0, 0, 0, 0);
+        quickStartBtn.setOnClickListener(v ->
+            startActivity(new Intent(this, QuickStartActivity.class)));
+        layout.addView(quickStartBtn);
 
         // Background color mode: Custom vs Task Color
         TextView bgModeLabel = new TextView(this);
