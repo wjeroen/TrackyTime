@@ -468,12 +468,12 @@ public class OverlayService extends Service {
 
     /**
      * Long press on the collapsed overlay: it becomes a dot under the finger.
-     * Long press on the dot: the overlay comes back, as far from the dot as it
-     * was before, so in its old place when the dot was not dragged.
+     * Tap on the dot: the overlay comes back, as far from the dot as it was
+     * before, so in its old place when the dot was not dragged.
      */
     private void toggleMini() {
         if (!isOverlayVisible) return; // stopped while the finger was down
-        overlayView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        if (!isMini) overlayView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         int[] corner = new int[2];
         overlayView.getLocationOnScreen(corner);
         int oldX = params.x, oldY = params.y;
@@ -587,21 +587,23 @@ public class OverlayService extends Service {
         closeBtn.setOnTouchListener((v, event) ->
             handleDragTouch(event, this::collapseOverlay));
 
-        // Background (root): outside touch releases focus; bg tap releases focus
+        // Background (root): outside touch releases focus; bg tap releases focus,
+        // or brings the overlay back when it is a dot
         overlayView.setOnTouchListener((v, event) -> {
             if (event.getAction() == MotionEvent.ACTION_OUTSIDE) {
                 if (isOverlayFocusable()) releaseFocus();
                 return true;
             }
             return handleDragTouch(event, () -> {
-                if (isOverlayFocusable()) releaseFocus();
+                if (isMini) toggleMini();
+                else if (isOverlayFocusable()) releaseFocus();
             }, collapsedLongPress());
         });
     }
 
-    /** Only the collapsed overlay and the dot react to a long press, not the expanded one. */
+    /** Only the collapsed overlay reacts to a long press, not the expanded one or the dot. */
     private Runnable collapsedLongPress() {
-        return isExpanded ? null : this::toggleMini;
+        return isExpanded || isMini ? null : this::toggleMini;
     }
 
     private void openApp() {
