@@ -47,7 +47,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:layout_marginBottom="16dp">
+            android:layout_marginBottom="15dp">
 
             <ImageView
                 android:id="@+id/prevDayBtn"
@@ -64,8 +64,8 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:gravity="center"
-                android:paddingTop="10.5dp"
-                android:paddingBottom="10.5dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="10dp"
                 android:textColor="#FFCDD6F4"
                 android:textSize="15sp"
                 android:fontFamily="sans-serif-medium"
