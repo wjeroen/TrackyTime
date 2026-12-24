@@ -1293,19 +1293,13 @@ public class OverlayService extends Service {
     }
 
     /**
-     * A tap on a quick button. Another activity starts, like with the play
-     * button of a shortcut row. The current one goes on when it was paused, and
-     * simply keeps running otherwise, so a second tap never splits an entry.
+     * A tap on a quick button does the same as the play button of a shortcut
+     * row: the current activity is saved and this one starts at 00:00, also
+     * when it is the same activity.
      */
     private void quickStart(String name) {
         saveQuickSelectNames();
-        if (!ActivityEntry.normalizeName(name).equals(
-                ActivityEntry.normalizeName(currentActivityName))) {
-            startNewActivity(name);
-        } else {
-            editText.setText(currentActivityName); // drop a half-typed other name
-            if (!isRunning) resumeTimer();
-        }
+        startNewActivity(name);
         releaseFocus();
     }
 
