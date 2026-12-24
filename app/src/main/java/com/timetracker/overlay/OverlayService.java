@@ -15,7 +15,9 @@ import android.content.res.ColorStateList;
 import android.graphics.PixelFormat;
 import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.os.Handler;
 import android.os.IBinder;
@@ -24,6 +26,7 @@ import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.ContextThemeWrapper;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
@@ -65,6 +68,7 @@ public class OverlayService extends Service {
 
     private WindowManager windowManager;
     private View overlayView;
+    private View content;                           // everything in the overlay, hidden in mini mode
     private WindowManager.LayoutParams params;
 
     private TimelineBarView timelineBar;
@@ -77,6 +81,13 @@ public class OverlayService extends Service {
     private GradientDrawable overlayBgFill;        // background fill (inset when border > 0)
     private GradientDrawable overlayBorderDrawable; // stroke-only border layer (null when border = 0)
     private boolean isExpanded = false;
+
+    // Mini mode: the collapsed overlay as a dot. Never saved, so every start of
+    // the overlay shows the normal one.
+    private static final float MINI_HEIGHT = 0.45f; // of the collapsed overlay's height
+    private static final int MINI_TOUCH_DP = 32;    // the area that reacts to a finger, often larger than the dot
+    private boolean isMini = false;
+    private int miniDx, miniDy;                     // from the overlay's corner to the dot's
 
     // Cached timeline segments (from DB, chronological order)
     private List<TimelineBarView.Segment> savedSegments = new ArrayList<>();
@@ -206,6 +217,7 @@ public class OverlayService extends Service {
         if (isOverlayVisible) return;
         overlayView = LayoutInflater.from(this).inflate(R.layout.overlay_layout, null);
 
+        content = overlayView.findViewById(R.id.content);
         timerText = overlayView.findViewById(R.id.timerText);
         separator = overlayView.findViewById(R.id.separator);
         editText = overlayView.findViewById(R.id.activityInput);
@@ -286,7 +298,8 @@ public class OverlayService extends Service {
 
         int borderWidth = prefs.getBorderWidth();
         int borderWidthPx = (int) (borderWidth * density);
-        int cornerRadiusPx = (int) (10 * density);
+        // Android limits the radius to half the size, so the dot becomes a circle
+        int cornerRadiusPx = (int) ((isMini ? 1000 : 10) * density);
 
         // Background fill (no stroke on this drawable, avoids stroke/fill overlap)
         overlayBgFill = new GradientDrawable();
@@ -294,6 +307,7 @@ public class OverlayService extends Service {
         overlayBgFill.setCornerRadius(cornerRadiusPx);
         overlayBgFill.setColor(bgWithAlpha);
 
+        Drawable background;
         if (borderWidth > 0) {
             int accentColor = prefs.getAccentColor();
             int borderOpacity = prefs.getBorderOpacity();
@@ -312,11 +326,12 @@ public class OverlayService extends Service {
             // Inset bg fill by border width so it sits inside the stroke, no overlap
             layered.setLayerInset(0, borderWidthPx, borderWidthPx,
                 borderWidthPx, borderWidthPx);
-            overlayView.setBackground(layered);
+            background = layered;
         } else {
             overlayBorderDrawable = null;
-            overlayView.setBackground(overlayBgFill);
+            background = overlayBgFill;
         }
+        if (!isMini) overlayView.setBackground(background);
 
         // Border grows outward: add border width to padding so content area stays the same
         int basePad = (int) (BASE_PADDING_DP * density);
@@ -380,6 +395,7 @@ public class OverlayService extends Service {
         }
 
         applySize();
+        applyDot(isMini ? background : null);
     }
 
     /** The Size setting while collapsed, Size when expanded while the buttons and shortcuts show. */
@@ -425,6 +441,60 @@ public class OverlayService extends Service {
         }
 
         styleQuickStartRows();
+    }
+
+    /**
+     * Gives the dot its size, which follows the size of the overlay, and a
+     * see-through edge around this background. Null when there is no dot.
+     */
+    private void applyDot(Drawable background) {
+        int size = 0;
+        if (background != null) {
+            content.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+            int collapsedHeight = content.getMeasuredHeight()
+                + overlayView.getPaddingTop() + overlayView.getPaddingBottom();
+            int dot = (int) (collapsedHeight * MINI_HEIGHT);
+            int touch = (int) (MINI_TOUCH_DP * getResources().getDisplayMetrics().density);
+            int edge = Math.max(0, (touch - dot) / 2);
+            size = dot + 2 * edge;
+            overlayView.setBackground(new InsetDrawable(background, edge));
+            overlayView.setPadding(0, 0, 0, 0);
+        }
+        overlayView.setMinimumWidth(size);
+        overlayView.setMinimumHeight(size);
+    }
+
+    // ---- Mini mode ----
+
+    /**
+     * Long press on the collapsed overlay: it becomes a dot under the finger.
+     * Long press on the dot: the overlay comes back, as far from the dot as it
+     * was before, so in its old place when the dot was not dragged.
+     */
+    private void toggleMini() {
+        if (!isOverlayVisible) return; // stopped while the finger was down
+        overlayView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        int[] corner = new int[2];
+        overlayView.getLocationOnScreen(corner);
+        int oldX = params.x, oldY = params.y;
+
+        isMini = !isMini;
+        content.setVisibility(isMini ? View.GONE : View.VISIBLE);
+        applyPreferences();
+        overlayView.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        int w = overlayView.getMeasuredWidth(), h = overlayView.getMeasuredHeight();
+        if (isMini) {
+            params.x += (int) initialTouchX - corner[0] - w / 2;
+            params.y += (int) initialTouchY - corner[1] - h / 2;
+            clampToScreen(w, h);
+            miniDx = params.x - oldX;
+            miniDy = params.y - oldY;
+        } else {
+            params.x -= miniDx;
+            params.y -= miniDy;
+            clampToScreen(w, h);
+        }
+        windowManager.updateViewLayout(overlayView, params);
     }
 
     // ---- Touch handling: each child handles drag + its own tap action ----
@@ -498,12 +568,12 @@ public class OverlayService extends Service {
                 return handleDragTouch(event, () -> gainFocus(editText));
             }
             // Collapsed: tap to expand
-            return handleDragTouch(event, this::expandOverlay);
+            return handleDragTouch(event, this::expandOverlay, collapsedLongPress());
         });
 
         // Timer: drag or tap-to-pause
         timerText.setOnTouchListener((v, event) ->
-            handleDragTouch(event, this::togglePause));
+            handleDragTouch(event, this::togglePause, collapsedLongPress()));
 
         // Add quick-select: drag, tap-to-add, or long-press to batch-add
         addBtn.setOnTouchListener((v, event) ->
@@ -525,8 +595,13 @@ public class OverlayService extends Service {
             }
             return handleDragTouch(event, () -> {
                 if (isOverlayFocusable()) releaseFocus();
-            });
+            }, collapsedLongPress());
         });
+    }
+
+    /** Only the collapsed overlay and the dot react to a long press, not the expanded one. */
+    private Runnable collapsedLongPress() {
+        return isExpanded ? null : this::toggleMini;
     }
 
     private void openApp() {
@@ -537,9 +612,11 @@ public class OverlayService extends Service {
     }
 
     private void clampToScreen() {
+        clampToScreen(overlayView.getWidth(), overlayView.getHeight());
+    }
+
+    private void clampToScreen(int viewW, int viewH) {
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        int viewW = overlayView.getWidth();
-        int viewH = overlayView.getHeight();
         if (viewW > 0 && viewH > 0) {
             params.x = Math.max(0, Math.min(params.x, dm.widthPixels - viewW));
             params.y = Math.max(0, Math.min(params.y, dm.heightPixels - viewH));
