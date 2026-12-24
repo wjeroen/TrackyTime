@@ -13,7 +13,7 @@ import java.util.Collections;
 
 /**
  * Invisible screen behind the "Start/stop overlay" shortcut. It does what the
- * Start/Stop Overlay button in MainActivity does, then closes, so whatever was
+ * Start/Stop overlay button in MainActivity does, then closes, so whatever was
  * on screen stays there and the app never opens.
  *
  * Two ways in:

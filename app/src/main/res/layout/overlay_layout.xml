@@ -1,107 +1,122 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Root is LinearLayout, bg + border applied in code via setBackground().
+<!-- The root only draws, bg + border applied in code via setBackground().
      Drawable alpha only affects the drawable, not child views, so text stays 100% opaque. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/overlayRoot"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
     android:padding="5dp">
 
-    <!-- Single row: activity text left, time right, reset + close -->
+    <!-- Hidden in mini mode, then only the root shows, as a dot -->
     <LinearLayout
+        android:id="@+id/content"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
+        android:orientation="vertical">
 
-        <!-- Activity name (tap to edit) -->
-        <com.timetracker.overlay.StrokeEditText
-            android:id="@+id/activityInput"
+        <!-- Single row: activity text left, time right, reset + close -->
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:hint="tap to start"
-            android:singleLine="true"
-            android:imeOptions="actionDone"
-            android:inputType="text"
-            android:background="@android:color/transparent"
-            android:textSize="14sp"
-            android:minWidth="60dp"
-            android:maxWidth="180dp"
-            android:padding="0dp"
-            android:fontFamily="sans-serif" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
 
-        <!-- Separator (shown when timer is visible) -->
-        <com.timetracker.overlay.StrokeTextView
-            android:id="@+id/separator"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text=" "
-            android:textSize="14sp"
+            <!-- Activity name (tap to edit) -->
+            <com.timetracker.overlay.StrokeEditText
+                android:id="@+id/activityInput"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:hint="tap to start"
+                android:singleLine="true"
+                android:imeOptions="actionDone"
+                android:inputType="text"
+                android:background="@android:color/transparent"
+                android:textSize="14sp"
+                android:minWidth="60dp"
+                android:maxWidth="180dp"
+                android:padding="0dp"
+                android:fontFamily="sans-serif" />
+
+            <!-- Separator (shown when timer is visible) -->
+            <com.timetracker.overlay.StrokeTextView
+                android:id="@+id/separator"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text=" "
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <!-- Timer (tap to pause/resume) -->
+            <com.timetracker.overlay.StrokeTextView
+                android:id="@+id/timerText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="00:00"
+                android:textSize="14sp"
+                android:fontFamily="monospace"
+                android:padding="0dp"
+                android:visibility="gone" />
+
+            <!-- Add quick-select shortcut (shown only in edit mode) -->
+            <com.timetracker.overlay.StrokeImageView
+                android:id="@+id/addBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="6dp"
+                android:src="@drawable/ic_add"
+                android:background="@android:color/transparent"
+                android:scaleType="fitCenter"
+                android:contentDescription="Add shortcut"
+                android:visibility="gone" />
+
+            <!-- Open full app (shown only in edit mode) -->
+            <com.timetracker.overlay.StrokeImageView
+                android:id="@+id/openAppBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="8dp"
+                android:src="@drawable/ic_open_in_new"
+                android:background="@android:color/transparent"
+                android:scaleType="fitCenter"
+                android:contentDescription="Open app"
+                android:visibility="gone" />
+
+            <!-- Collapse/minimize overlay (shown only in expanded mode) -->
+            <com.timetracker.overlay.StrokeImageView
+                android:id="@+id/closeBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="6dp"
+                android:src="@drawable/ic_remove"
+                android:background="@android:color/transparent"
+                android:scaleType="fitCenter"
+                android:contentDescription="Collapse"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- Day timeline bar: colored segments proportional to each activity's duration -->
+        <com.timetracker.overlay.TimelineBarView
+            android:id="@+id/timelineBar"
+            android:layout_width="match_parent"
+            android:layout_height="10dp"
+            android:layout_marginTop="3dp"
             android:visibility="gone" />
 
-        <!-- Timer (tap to pause/resume) -->
-        <com.timetracker.overlay.StrokeTextView
-            android:id="@+id/timerText"
-            android:layout_width="wrap_content"
+        <!-- Quick buttons in rows, one tap starts an activity (populated programmatically, shown in edit mode) -->
+        <LinearLayout
+            android:id="@+id/quickStartRows"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="00:00"
-            android:textSize="14sp"
-            android:fontFamily="monospace"
-            android:padding="0dp"
+            android:orientation="vertical"
             android:visibility="gone" />
 
-        <!-- Add quick-select shortcut (shown only in edit mode) -->
-        <com.timetracker.overlay.StrokeImageView
-            android:id="@+id/addBtn"
-            android:layout_width="wrap_content"
+        <!-- Quick-select activity rows (populated programmatically, shown in edit mode) -->
+        <LinearLayout
+            android:id="@+id/quickSelectContainer"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginLeft="6dp"
-            android:src="@drawable/ic_add"
-            android:background="@android:color/transparent"
-            android:scaleType="fitCenter"
-            android:contentDescription="Add shortcut"
-            android:visibility="gone" />
-
-        <!-- Open full app (shown only in edit mode) -->
-        <com.timetracker.overlay.StrokeImageView
-            android:id="@+id/openAppBtn"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginLeft="8dp"
-            android:src="@drawable/ic_open_in_new"
-            android:background="@android:color/transparent"
-            android:scaleType="fitCenter"
-            android:contentDescription="Open app"
-            android:visibility="gone" />
-
-        <!-- Collapse/minimize overlay (shown only in expanded mode) -->
-        <com.timetracker.overlay.StrokeImageView
-            android:id="@+id/closeBtn"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginLeft="6dp"
-            android:src="@drawable/ic_remove"
-            android:background="@android:color/transparent"
-            android:scaleType="fitCenter"
-            android:contentDescription="Collapse"
+            android:orientation="vertical"
             android:visibility="gone" />
     </LinearLayout>
 
-    <!-- Day timeline bar: colored segments proportional to each activity's duration -->
-    <com.timetracker.overlay.TimelineBarView
-        android:id="@+id/timelineBar"
-        android:layout_width="match_parent"
-        android:layout_height="10dp"
-        android:layout_marginTop="3dp"
-        android:visibility="gone" />
-
-    <!-- Quick-select activity rows (populated programmatically, shown in edit mode) -->
-    <LinearLayout
-        android:id="@+id/quickSelectContainer"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:visibility="gone" />
-
-</LinearLayout>
+</FrameLayout>

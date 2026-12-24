@@ -5,6 +5,8 @@ import android.content.SharedPreferences;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONException;
 
 public class OverlayPreferences {
 
@@ -134,6 +136,22 @@ public class OverlayPreferences {
     }
     public void setQuickActivities(List<String> activities) {
         sp.edit().putString(KEY_QUICK_ACTIVITIES, String.join("\n", activities)).apply();
+    }
+
+    // Quick buttons below the timeline, a JSON list (see QuickStart). The key is
+    // public for the same reason as the one above.
+    public static final String KEY_QUICK_START = "quick_start";
+
+    public JSONArray getQuickStartJson() {
+        try {
+            return new JSONArray(sp.getString(KEY_QUICK_START, "[]"));
+        } catch (JSONException e) {
+            return new JSONArray();
+        }
+    }
+    List<List<QuickStart>> getQuickStart() { return QuickStart.fromJson(getQuickStartJson()); }
+    void setQuickStart(List<List<QuickStart>> rows) {
+        sp.edit().putString(KEY_QUICK_START, QuickStart.toJson(rows).toString()).apply();
     }
 
     // ---- Last chosen activity (uses separate SharedPreferences file) ----

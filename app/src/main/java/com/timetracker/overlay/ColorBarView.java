@@ -70,7 +70,7 @@ public class ColorBarView extends View {
         float w = getWidth();
         float h = getHeight();
         float density = getResources().getDisplayMetrics().density;
-        float cornerRadius = 6 * density;
+        float cornerRadius = 6 * density; // small, so the outer colors keep their true share
 
         if (entries == null || entries.isEmpty()) return;
 
@@ -105,7 +105,7 @@ public class ColorBarView extends View {
         });
 
         // Draw rounded background
-        paint.setColor(0xFF333344);
+        paint.setColor(SettingsUi.CARD);
         rect.set(0, 0, w, h);
         canvas.drawRoundRect(rect, cornerRadius, cornerRadius, paint);
 

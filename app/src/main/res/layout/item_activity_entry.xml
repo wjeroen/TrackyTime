@@ -4,9 +4,7 @@
     android:layout_height="wrap_content"
     android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:padding="12dp"
-    android:layout_marginBottom="4dp"
-    android:background="#FF2A2A3C">
+    android:padding="12dp">
 
     <View
         android:id="@+id/colorDot"
@@ -27,7 +25,7 @@
             android:layout_height="wrap_content"
             android:textColor="#FFCDD6F4"
             android:textSize="15sp"
-            android:textStyle="bold"
+            android:fontFamily="sans-serif-medium"
             android:singleLine="true"
             android:imeOptions="actionDone"
             android:inputType="text"
@@ -60,27 +58,22 @@
         </LinearLayout>
     </LinearLayout>
 
-    <Button
+    <ImageView
         android:id="@+id/colorBtn"
         android:layout_width="36dp"
         android:layout_height="36dp"
-        android:text="🎨"
-        android:textSize="14sp"
-        android:padding="0dp"
-        android:minWidth="0dp"
-        android:minHeight="0dp"
         android:layout_marginRight="4dp"
-        android:background="@android:color/transparent" />
+        android:padding="8dp"
+        android:src="@drawable/ic_palette"
+        android:tint="#FF9399B2"
+        android:contentDescription="Change the color" />
 
-    <Button
+    <ImageView
         android:id="@+id/deleteBtn"
         android:layout_width="36dp"
         android:layout_height="36dp"
-        android:text="✕"
-        android:textSize="14sp"
-        android:textColor="#FFFF6666"
-        android:padding="0dp"
-        android:minWidth="0dp"
-        android:minHeight="0dp"
-        android:background="@android:color/transparent" />
+        android:padding="8dp"
+        android:src="@drawable/ic_close"
+        android:tint="#FFFF6666"
+        android:contentDescription="Delete" />
 </LinearLayout>
