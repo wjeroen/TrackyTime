@@ -39,8 +39,10 @@ public class SettingsUi {
     public static final int HINT = 0xFF9399B2;
     public static final int ACCENT = 0xFF89B4FA;
     public static final int ON_ACCENT = 0xFF11111B;
+    public static final int DARK_ACCENT = 0xFF33405C;
     private static final int RIPPLE = 0x33FFFFFF;
     private static final Object LINE = new Object(); // marks the lines between rows
+    private static final Object QUIET = new Object(); // marks quietSegments
 
     private final Context ctx;
     private final float density;
@@ -356,15 +358,25 @@ public class SettingsUi {
         return box;
     }
 
+    /** The same outside a card, with the chosen option in gray, next to a main button in blue. */
+    public LinearLayout quietSegments(String[] options, int selected, IntConsumer onPick) {
+        LinearLayout box = segments(options, selected, onPick);
+        box.setBackground(rounded(CARD, 12));
+        box.setTag(QUIET);
+        markSegment(box, selected);
+        return box;
+    }
+
     /** Shows another option as the chosen one, without calling onPick. */
     public void markSegment(LinearLayout box, int selected) {
+        boolean quiet = box.getTag() == QUIET;
         for (int i = 0; i < box.getChildCount(); i++) {
             TextView option = (TextView) box.getChildAt(i);
             boolean on = i == selected;
             option.setSelected(on);
-            option.setTextColor(on ? ON_ACCENT : HINT);
+            option.setTextColor(!on ? HINT : quiet ? TEXT : ON_ACCENT);
             option.setTypeface(Typeface.create(on ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
-            option.setBackground(on ? rounded(ACCENT, 9) : null);
+            option.setBackground(on ? rounded(quiet ? RAISED : ACCENT, 9) : null);
         }
     }
 
@@ -373,12 +385,6 @@ public class SettingsUi {
         Button b = new Button(ctx);
         b.setText(label);
         b.setTextSize(14);
-        style(b, filled);
-        return b;
-    }
-
-    /** Gives a button that already exists the same look. Its text size stays. */
-    public void style(Button b, boolean filled) {
         b.setAllCaps(false);
         b.setTextColor(filled ? ON_ACCENT : TEXT);
         b.setStateListAnimator(null); // flat, no shadow
@@ -388,6 +394,7 @@ public class SettingsUi {
         b.setMinimumHeight(dp(40));
         b.setPadding(dp(18), 0, dp(18), 0);
         b.setBackground(ripple(rounded(filled ? ACCENT : RAISED, 24), 24));
+        return b;
     }
 
     public GradientDrawable rounded(int color, float radiusDp) {

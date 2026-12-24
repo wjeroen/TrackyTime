@@ -149,12 +149,11 @@ public class MainActivity extends Activity {
         int gap = ui.dp(4);
         for (View v : new View[]{exportBtn, importBtn, settingsBtn}) {
             v.setBackground(new InsetDrawable(
-                ui.ripple(ui.rounded(SettingsUi.RAISED, 20), 20), 0, gap, 0, gap));
+                ui.ripple(ui.rounded(SettingsUi.CARD, 12), 12), 0, gap, 0, gap));
         }
-        for (View v : new View[]{prevDayBtn, nextDayBtn}) {
-            v.setBackground(new InsetDrawable(
-                ui.ripple(ui.rounded(SettingsUi.RAISED, 20), 20), gap));
-        }
+        findViewById(R.id.dateBar).setBackground(ui.rounded(SettingsUi.CARD, 12));
+        prevDayBtn.setBackground(ui.ripple(null, 12));
+        nextDayBtn.setBackground(ui.ripple(null, 12));
         historyContainer.setBackground(ui.rounded(SettingsUi.CARD, 16));
         historyContainer.setClipToOutline(true);
     }
@@ -189,7 +188,9 @@ public class MainActivity extends Activity {
     private void updateToggleButton() {
         boolean visible = OverlayService.isOverlayVisible;
         toggleBtn.setText(visible ? "Stop overlay" : "Start overlay");
-        ui.style(toggleBtn, !visible);
+        toggleBtn.setTextColor(visible ? SettingsUi.ACCENT : SettingsUi.ON_ACCENT);
+        toggleBtn.setBackground(ui.ripple(
+            ui.rounded(visible ? SettingsUi.DARK_ACCENT : SettingsUi.ACCENT, 12), 12));
     }
 
     @Override
@@ -210,12 +211,11 @@ public class MainActivity extends Activity {
     // ======== Day / Week toggle ========
 
     private void setupViewToggle() {
-        LinearLayout segments = ui.segments(new String[]{"Day", "Week"}, isWeekView ? 1 : 0, i -> {
+        LinearLayout segments = ui.quietSegments(new String[]{"Day", "Week"}, isWeekView ? 1 : 0, i -> {
             isWeekView = i == 1;
             updateDateDisplay();
             loadData();
         });
-        segments.setBackground(ui.rounded(SettingsUi.CARD, 12));
         ((ViewGroup) findViewById(R.id.viewToggle)).addView(segments);
     }
 

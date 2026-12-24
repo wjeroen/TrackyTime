@@ -24,9 +24,14 @@
         <Button
             android:id="@+id/toggleBtn"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="wrap_content"
+            android:minHeight="0dp"
+            android:paddingTop="11dp"
+            android:paddingBottom="11dp"
+            android:stateListAnimator="@null"
             android:text="Start overlay"
-            android:textSize="16sp"
+            android:textAllCaps="false"
+            android:textSize="14sp"
             android:layout_marginBottom="12dp" />
 
         <!-- Day / Week toggle, filled by MainActivity -->
@@ -34,21 +39,21 @@
             android:id="@+id/viewToggle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp" />
+            android:layout_marginBottom="12dp" />
 
-        <!-- Date navigation -->
+        <!-- Date navigation, a bar as high as the two above it -->
         <LinearLayout
+            android:id="@+id/dateBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:gravity="center"
-            android:layout_marginBottom="12dp">
+            android:layout_marginBottom="16dp">
 
             <ImageView
                 android:id="@+id/prevDayBtn"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:padding="14dp"
+                android:layout_width="56dp"
+                android:layout_height="match_parent"
+                android:padding="10dp"
                 android:src="@drawable/ic_chevron_left"
                 android:tint="@color/text"
                 android:contentDescription="Previous" />
@@ -59,15 +64,18 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:gravity="center"
+                android:paddingTop="10.5dp"
+                android:paddingBottom="10.5dp"
                 android:textColor="#FFCDD6F4"
-                android:textSize="18sp"
+                android:textSize="15sp"
+                android:fontFamily="sans-serif-medium"
                 android:text="Today" />
 
             <ImageView
                 android:id="@+id/nextDayBtn"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:padding="14dp"
+                android:layout_width="56dp"
+                android:layout_height="match_parent"
+                android:padding="10dp"
                 android:src="@drawable/ic_chevron_right"
                 android:tint="@color/text"
                 android:contentDescription="Next" />

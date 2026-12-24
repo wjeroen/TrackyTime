@@ -70,7 +70,7 @@ public class ColorBarView extends View {
         float w = getWidth();
         float h = getHeight();
         float density = getResources().getDisplayMetrics().density;
-        float cornerRadius = 10 * density;
+        float cornerRadius = 6 * density; // small, so the outer colors keep their true share
 
         if (entries == null || entries.isEmpty()) return;
 
